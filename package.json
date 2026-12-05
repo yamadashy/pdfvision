@@ -85,7 +85,7 @@
     "@types/pdfkit": "^0.17.7",
     "@vitest/coverage-v8": "^5.1.1",
     "es-module-lexer": "3.0.5",
-    "oxlint": "^1.94.0",
+    "oxlint": "^1.95.0",
     "pdfkit": "^0.21.0",
     "secretlint": "^13.1.0",
     "tsdown": "^0.23.7",
@@ -93,6 +93,6 @@
     "vitepress": "^1.6.4",
     "vitepress-plugin-llms": "^1.15.0",
     "vitest": "^5.1.1",
-    "wrangler": "^4.165.0"
+    "wrangler": "^4.167.0"
   }
 }
