@@ -170,11 +170,10 @@ The short `pdfvision --help` lists the flags reached for most often. This topic 
                           --render-region: it is the crop-ready box, grown from the match to
                           the table row or visual line containing it. Passing `bbox` instead
                           crops to the matched glyphs alone, which on a financial table renders
-                          the row label and none of its values. A hit in a table or figure
-                          caption also carries captionedRegion: the region that caption names,
-                          joined with it — the box to crop when the evidence is the whole table
-                          or figure rather than the caption line. Omitted otherwise, and when
-                          the paired region could span more than that one object.
+                          the row label and none of its values. For a hit in a table or figure
+                          caption, `region` is the table or figure that caption names, joined
+                          with it, and regionKind (table | figure) says so; a hit anywhere else,
+                          or a caption whose pairing is uncertain, keeps its row or line.
                           Non-default page UserUnits are retained
                           in compact pageUserUnits metadata. Pages with warnings or non-OK native
                           or visual quality are retained in optional pageDiagnostics, including

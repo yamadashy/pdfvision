@@ -16,6 +16,7 @@ import {
   searchWarningCollector,
 } from '../../src/mcp/tools/searchPdf.js';
 import type { PageResult, SearchMatch } from '../../src/types/index.js';
+import { buildCaptionedTablePdf } from '../helpers/captionedTablePdf.js';
 import { buildMultiPageXfaPlaceholderPdf, buildXfaPlaceholderPdf } from '../helpers/xfaPdfs.js';
 
 const SAMPLE = join(import.meta.dirname, '..', 'fixtures', 'sample.pdf');
@@ -265,6 +266,25 @@ describe('search_pdf', () => {
     // Second line sits lower on the page, so the two refs are not aliases.
     expect(second?.region.y ?? 0).toBeGreaterThan(first?.region.y ?? 0);
     expect(images(await renderPdf({ source: sameLinePdf, ref: 'p1m2' }))).toHaveLength(1);
+  });
+
+  it('makes a caption hit resolve to the captioned table, like --matches-only', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'pdfvision-captioned-'));
+    const file = join(dir, 'captioned.pdf');
+    try {
+      writeFileSync(file, await buildCaptionedTablePdf());
+      const body = text(await searchPdf({ source: file, query: 'BLEU' }));
+      const rows = body.split('\n').filter((line) => line.startsWith('- `p'));
+      expect(rows).toHaveLength(2);
+      expect(rows[0]).toMatch(/ · table region [\d.]+,[\d.]+,[\d.]+,[\d.]+$/);
+      expect(rows[1]).toMatch(/ · region /);
+      const table = lookupRef(file, 'p1m1');
+      // The ref reaches from the caption down past the last table row.
+      expect((table?.region.y ?? 0) + (table?.region.height ?? 0)).toBeGreaterThanOrEqual(100 + 5 * 18 + 10);
+      expect((table?.region.y ?? 0) + (table?.region.height ?? 0)).toBeLessThan(320);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('keeps the distinct strings a collapsed row stands for', async () => {

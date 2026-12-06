@@ -1,11 +1,11 @@
 import { formatPageRange } from '../../core/options/pageRange.js';
 import { processDocument } from '../../core/processor.js';
 import { hasUnreliableNativeText } from '../../core/quality/pageQuality.js';
-import { cropRegionForBox } from '../../core/search/boxes.js';
 import { isRegexBudgetWarning, isRegexTimeoutWarning } from '../../core/search/index.js';
+import { matchRegionForBox } from '../../core/search/matchRegion.js';
 import { isUnreadableSourceCode, unreadableSourceReport } from '../../core/warnings/unreadableSource.js';
 import { formatBox } from '../../output/markdown/helpers.js';
-import type { PageResult, RenderRegion, SearchMatch } from '../../types/index.js';
+import type { MatchRegionKind, PageResult, RenderRegion, SearchMatch } from '../../types/index.js';
 import { MATCH_CONTEXT_CHAR_CAP, MAX_MATCH_TEXTS, MAX_MATCHES, MAX_SEARCH_WARNINGS } from '../limits.js';
 import { forgetRefs, matchRef, rememberRef } from '../refs.js';
 import { type ToolResult, toolResult } from '../result.js';
@@ -32,6 +32,8 @@ export interface SearchHit {
 export interface CollapsedHit {
   page: PageResult;
   region: RenderRegion;
+  /** Set when `region` is the captioned table or figure a caption hit names. */
+  regionKind?: MatchRegionKind;
   /** 0-based position among the collapsed hits of this page, so refs stay dense. */
   index: number;
   /** Occurrences this row stands for. */
@@ -87,7 +89,7 @@ export function collapseHits(hits: readonly SearchHit[]): CollapsedHit[] {
   const out: CollapsedHit[] = [];
 
   for (const { page, match } of hits) {
-    const region = cropRegionForBox(match.bbox, page);
+    const { region, regionKind } = matchRegionForBox(match.bbox, page);
     const key = groupKey(page.page, match.source, region);
     const group = groups.get(key);
     if (group) {
@@ -104,6 +106,7 @@ export function collapseHits(hits: readonly SearchHit[]): CollapsedHit[] {
     const collapsed: CollapsedHit = {
       page,
       region,
+      ...(regionKind !== undefined && { regionKind }),
       index,
       count: 1,
       texts: [match.text],
@@ -289,6 +292,9 @@ export async function searchPdf(input: SearchPdfInput): Promise<ToolResult> {
     // the difference between `render_pdf(ref:)` showing a row's values and
     // showing only its label. Measured at ~3% of a whole-document search.
     layout: true,
+    // The caption ↔ region pairing that lets a caption hit's crop be the
+    // table or figure it names, as the CLI's --matches-only does.
+    visualRegions: true,
     onWarning: warningLog.onWarning,
   });
 
@@ -327,7 +333,7 @@ export async function searchPdf(input: SearchPdfInput): Promise<ToolResult> {
       const multiplicity = hit.count > 1 ? ` ×${hit.count}` : '';
       const context = hit.context ? ` — "${condense(hit.context, MATCH_CONTEXT_CHAR_CAP)}"` : '';
       lines.push(
-        `- \`${ref}\` p.${hit.page.page} ${hit.source} · ${texts}${multiplicity}${context} · region ${formatBox(hit.region)}`,
+        `- \`${ref}\` p.${hit.page.page} ${hit.source} · ${texts}${multiplicity}${context} · ${hit.regionKind ? `${hit.regionKind} ` : ''}region ${formatBox(hit.region)}`,
       );
     }
     if (collapsed.length > MAX_MATCHES) {

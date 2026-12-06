@@ -50,7 +50,7 @@ export type { OcrWord, PageOcr } from './ocr.js';
 export type { ProcessDocumentOptions, ProcessOptions } from './options.js';
 export type { PageOverview, PageResult } from './page.js';
 export type { PageQuality } from './quality.js';
-export type { SearchMatch } from './search.js';
+export type { MatchRegionKind, SearchMatch } from './search.js';
 export type {
   PageStructureContent,
   PageStructureItem,
