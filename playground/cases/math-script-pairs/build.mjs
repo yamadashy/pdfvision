@@ -5,8 +5,10 @@
 // t₀), and a functional's time derivative sits a TeX italic correction away
 // from its base (F, a sliver of space, m over t). Beside them sit the forms
 // that must not be read as exponents: an ordinal, a superscript citation and
-// a footnote marker after a word space. Scripts are set as TeX sets them:
-// smaller runs on raised/lowered baselines, nothing else marks them.
+// a footnote marker after a word space. A volume decays as τ to a negative
+// half power, the n over 2 set as a fraction inside the exponent: two runs
+// a size smaller again, stacked over a rule. Scripts are set as TeX sets
+// them: smaller runs on raised/lowered baselines, nothing else marks them.
 
 const T = 'Times-Roman';
 const TB = 'Times-Bold';
@@ -29,12 +31,12 @@ const FOOTNOTE = { marker: '3', text: 'Both runs used the same random seed.' };
 export const meta = {
   title: 'Paired and nested scripts',
   stresses:
-    'a raised and a lowered script on one base: stacked tensor indices, stacked asymmetric bounds, an atom count followed by a charge, a script on a script, a TeX italic-correction gap before a script; an ordinal, a superscript citation and a spaced footnote marker beside them',
+    'a raised and a lowered script on one base: stacked tensor indices, stacked asymmetric bounds, an atom count followed by a charge, a script on a script, a TeX italic-correction gap before a script, a fraction inside an exponent; an ordinal, a superscript citation and a spaced footnote marker beside them',
   families: ['math'],
   status: 'ok',
   issue: 241,
   showcase: true,
-  hard: 'a base and its two scripts are three separate runs on three baselines; read in content order the charge of PO₄³⁻ joins the atom count, a stacked lower bound falls to the next line, and a script of a script reads as a second index',
+  hard: 'a base and its two scripts are three separate runs on three baselines; read in content order the charge of PO₄³⁻ joins the atom count, a stacked lower bound falls to the next line, a script of a script reads as a second index, and the denominator of a fraction in an exponent drops to a line of its own',
 };
 
 export const truth = `
@@ -49,6 +51,8 @@ Section **2 Notation** of a methods paper. In LaTeX notation the section reads:
 >
 > The step size $\\eta_{t_0}$ is reset at the restart time $t_0 = ${RESTART}$ of each cycle.
 >
+> The reduced volume decays as $\\tau^{-n/2}$ along the flow.
+>
 > The buffer holds ${IONS.map((ion) => `${ion.name} ($\\mathrm{${ion.atoms[0]}}_${ion.atoms[1]}^{${ion.charge}}$)`)
   .join(', ')
   .replace(/, ([^,]*)$/, ' and $1')} on each GPU $^{${FOOTNOTE.marker}}$.
@@ -58,7 +62,8 @@ Footnote ${FOOTNOTE.marker}: ${FOOTNOTE.text}
 Every script has to stay attached to its base and distinguishable as raised or lowered: the
 charge of PO₄³⁻ must not read as part of the atom count, the lower bound of $q$ must
 stay beside the upper one, and $t_0$ must read as the script of $\\eta$'s script, not as a second
-index. Any unambiguous notation is fine.
+index; the exponent of $\\tau$ must read as $-n/2$, not $-n$ with a stray $2$. Any unambiguous
+notation is fine.
 
 ## Questions an agent should be able to answer
 
@@ -67,11 +72,13 @@ index. Any unambiguous notation is fine.
 3. How many oxygen atoms does the phosphate ion have, and what is its charge? — 4 oxygen atoms, charge 3−
 4. What is the time derivative of $F^m$ equal to? — $2\\int |R_{ij} + \\nabla_i\\nabla_j f|^2\\,dm$
 5. At what time is the step size evaluated, and what is that time? — at the restart time $t_0$, ${RESTART}
+6. At what power of $\\tau$ does the reduced volume decay? — $-n/2$
 
-All five are answered from \`read.md\` (#241): \`Γ^k_{ij}\` and \`R^i_{jkl}\` keep both scripts on
+All six are answered from \`read.md\` (#241): \`Γ^k_{ij}\` and \`R^i_{jkl}\` keep both scripts on
 their base, \`q = ${RATIO.value}^{+${RATIO.plus}}_{−${RATIO.minus}}\` keeps its lower bound on the line,
 \`PO_4^{3−}\`, \`NH_4^+\` and \`SO_4^{2−}\` keep the count and the charge apart, \`F^m_t\` reads through the
-italic correction, and \`η_{t_0}\` nests \`t_0\` inside the subscript. The ordinal reads \`2^{nd}\`, the
+italic correction, \`η_{t_0}\` nests \`t_0\` inside the subscript, and \`τ^{−n/2}\` keeps the fraction
+in the exponent. The ordinal reads \`2^{nd}\`, the
 citation \`before.^${CITATION}\`, and the footnote marker, set after a word space, stays apart from the
 word (\`GPU ^${FOOTNOTE.marker}\`) rather than joining it.
 `;
@@ -80,7 +87,7 @@ word (\`GPU ^${FOOTNOTE.marker}\`) rather than joining it.
 // A line is a list of nodes on one baseline: a string (roman), { i } italic,
 // { g } symbol font, { sup, sub } scripts on the preceding box (stacked when
 // both are given; each a node list, drawn at 70% size), { kern } extra space
-// in points.
+// in points, { frac: [num, den] } a fraction over a rule, its parts at 70% size.
 
 function put(doc, text, font, size, x, baseline) {
   doc.font(font).fontSize(size);
@@ -95,6 +102,7 @@ function layout(doc, nodes, x, baseline, size) {
     else if (node.i !== undefined) cursor += put(doc, node.i, TI, size, cursor, baseline);
     else if (node.g !== undefined) cursor += put(doc, node.g, SYM, size, cursor, baseline);
     else if (node.kern !== undefined) cursor += node.kern;
+    else if (node.frac !== undefined) cursor += fraction(doc, node.frac, cursor, baseline, size);
     else {
       const small = size * 0.7;
       const up = node.sup ? layout(doc, [node.sup].flat(), cursor, baseline - size * 0.4, small) - cursor : 0;
@@ -103,6 +111,23 @@ function layout(doc, nodes, x, baseline, size) {
     }
   }
   return cursor;
+}
+
+// TeX's \frac: the rule on the math axis, the numerator just over it, the
+// denominator's x-height just under it, both centred on the rule.
+function fraction(doc, [num, den], x, baseline, size) {
+  const part = size * 0.7;
+  doc.font(T).fontSize(part);
+  const width = Math.max(doc.widthOfString(num), doc.widthOfString(den)) + 0.4;
+  const axis = baseline - size * 0.25;
+  doc
+    .save()
+    .rect(x, axis - 0.2, width, 0.4)
+    .fill('#000')
+    .restore();
+  put(doc, num, T, part, x + (width - doc.font(T).fontSize(part).widthOfString(num)) / 2, axis - 0.2 - part * 0.15);
+  put(doc, den, T, part, x + (width - doc.font(T).fontSize(part).widthOfString(den)) / 2, axis + 0.2 + part * 0.75);
+  return width;
 }
 
 const sup = (s) => ({ sup: s });
@@ -166,6 +191,12 @@ export function draw(doc, h) {
       { i: 't' },
       sub('0'),
       ` = ${RESTART} of each cycle.`,
+    ],
+    [
+      'The reduced volume decays as ',
+      { g: 'τ' },
+      sup([{ g: '−' }, { kern: 0.6 }, { frac: ['n', '2'] }]),
+      ' along the flow.',
     ],
     [
       'The buffer holds ',

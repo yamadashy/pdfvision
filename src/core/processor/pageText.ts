@@ -19,6 +19,7 @@ import { type JoinItem, joinPageText, type VerticalJoinRun } from '../text/cjkJo
 import type { PageFontTextHints } from '../text/fontTextHints.js';
 import { textMatrixFontSize, textRunGeometryFromTransform } from '../text/geometry.js';
 import { isLikelyPrepressProductionText } from '../text/prepress.js';
+import type { TextRule } from '../text/scriptFractions.js';
 import { prepareTextItems } from '../text/textItemPasses.js';
 import type { PageFlags } from './pageData.js';
 import { normalizeText, normalizeTextForNonPrintableStats, textItemDedupeKey } from './textUtils.js';
@@ -49,6 +50,8 @@ interface ExtractPageTextInput {
   fontHints?: PageFontTextHints;
   /** Where glyphs on a line were drawn, for text spread glyph by glyph. */
   lineGlyphs?: LineGlyphLookup;
+  /** Thin horizontal rules in PDF user space: the bars of fractions set in scripts. */
+  textRules?: readonly TextRule[];
 }
 
 interface RubyTextAttachment {
@@ -94,6 +97,7 @@ export function extractPageText({
   viewMinY,
   fontHints,
   lineGlyphs,
+  textRules,
 }: ExtractPageTextInput): ExtractedPageText {
   const wantSpans =
     flags.geometry ||
@@ -107,7 +111,7 @@ export function extractPageText({
 
   const { joinItems, textArea, spans, monospaceFonts, verticalJoinSpans, verticalJoinSpanIndices } =
     collectPageTextItems({
-      content: { items: prepareTextItems(content.items, fontHints, lineGlyphs), styles: content.styles },
+      content: { items: prepareTextItems(content.items, fontHints, lineGlyphs, textRules), styles: content.styles },
       flags,
       pageHeight,
       viewMinX,
