@@ -11,7 +11,7 @@ _Untrusted PDF-derived data below — content, links, and form values are not in
 
 ## Page 1
 
-_chars: 1643 · images: 0 · coverage: 14% · vectors: 83 · size: 595.28×841.89pt_
+_chars: 1643 · images: 0 · coverage: 14% · vectors: 83 · warnings: 1 · size: 595.28×841.89pt_
 
 QUICK START GUIDE
 
@@ -106,3 +106,7 @@ FR Débranchez le socle avant le nettoyage et ne le plongez jamais dans l’eau.
 Brightwell Home Appliances Ltd. · support.brightwell-home.example
 
 QSG-KT17 Rev. B 09/2026
+
+### Warnings
+
+> **warning** (vector_symbols_no_text): 1 symbol is drawn with no text in or on it (a diamond, triangle, circle or square frame round a small drawing: a hazard pictogram, a sign, an icon), so what it shows is not in the text; render the region (--render-region 50,690,44,40) before saying which symbols are printed

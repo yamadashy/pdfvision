@@ -105,6 +105,7 @@ Common warning families include:
 - dense vector pages such as forms, charts, or diagrams.
 - coloured bars stacked in text rows, such as Gantt task bars or a horizontal bar chart, whose dates, durations, values or status are not in the text (`text_row_vector_bars`); the warning names the region to render.
 - arrows drawn on the page that could not be tied to two boxes of text — an arrow between Gantt bars, a block arrow joining two columns — and so are not in `layout.connections` (`vector_connectors_unresolved`); the warning counts them and names the region to render.
+- symbols drawn as a frame round a small drawing with no text in or on them — a safety data sheet's hazard pictograms, a warning sign, an icon (`vector_symbols_no_text`); which symbols are printed is not in the text, and the warning names the region to render.
 
 ### Hidden Native Text
 

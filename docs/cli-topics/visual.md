@@ -77,7 +77,7 @@ interface LayoutChartValue { value: string; series: string; category?: string; x
 - **Legend rows**: a layout-table row made only of a chart's legend names, over marks in those colours, is dropped, so it does not become a shifted header.
 - **Charts in panels**: a slide or dashboard that sets each chart in its own drawn frame has its labels on shared baselines across the frames. A frame is a chart's panel when it is the smallest frame round a series line, a pie or a chart read above, or the innermost frame round two legend entries that is at least three times their size (a box drawn tight round a legend is not a panel). A layout table with cells in two drawn panels, one of them a chart's, is read again panel by panel, so a row does not join one chart's labels to the next chart's or to a table in its own frame beside it. A table inside one panel, or beside a chart with no frame of its own, is read as before.
 
-The related warnings — `vector_chart_labels` (bar, line and pie charts) and `vector_outlined_text` (labels drawn as glyph outlines) — name the region to render when the reading above is not possible.
+The related warnings — `vector_chart_labels` (bar, line and pie charts), `vector_outlined_text` (labels drawn as glyph outlines) and `vector_symbols_no_text` (pictograms and icons drawn with no text) — name the region to render when the reading above is not possible.
 
 ## Rendering: `--render-scale` and `--render-region`
 

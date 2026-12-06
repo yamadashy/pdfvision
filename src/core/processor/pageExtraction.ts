@@ -25,6 +25,7 @@ import {
   type TextColourRun,
 } from '../graphics/opaqueFillText.js';
 import { findOutlinedText } from '../graphics/outlinedText.js';
+import { findTextFreeSymbols } from '../graphics/textFreeSymbols.js';
 import type { FontGeometryInfo } from '../graphics/textGlyphs.js';
 import { buildSolidMaskRules, buildVectorBoxes } from '../graphics/vectorBoxes.js';
 import { vectorFigureEvidence } from '../graphics/vectorFigures.js';
@@ -171,10 +172,12 @@ export async function extractPageData(
   const imageBoxes = flags.imageBoxes ? allBoxes : undefined;
   const vectorBoxes = flags.vectorBoxes ? allVectorBoxes : undefined;
   const chartMarks = findChartMarks(vectorShapes);
+  const outlinedText = findOutlinedText(vectorShapes, spans, { width, height });
   const vectorFigures = vectorFigureEvidence(
     chartMarks,
-    findOutlinedText(vectorShapes, spans, { width, height }),
+    outlinedText,
     findColourKeyedBarGroups(spans, chartMarks, vectorShapes),
+    findTextFreeSymbols(vectorShapes, spans, { width, height }, chartMarks.pies, allBoxes, outlinedText),
   );
   // Build layout internally for form-field labels and visual-region table
   // hints, but only expose pages[].layout when --layout is explicitly on.

@@ -1,5 +1,6 @@
 import type { ChartMarks } from './chartMarks.js';
 import type { OutlinedTextRegion } from './outlinedText.js';
+import type { TextFreeSymbolGroup } from './textFreeSymbols.js';
 
 interface Box {
   x: number;
@@ -21,14 +22,23 @@ export interface VectorFigureEvidence {
   outlinedText: OutlinedTextRegion[];
   /** Boxes of bar groups painted in legend colours. */
   colourBars?: Box[];
+  /** Groups of symbols drawn with no text in or on them. */
+  symbols?: TextFreeSymbolGroup[];
 }
 
 export function vectorFigureEvidence(
   marks: ChartMarks,
   outlinedText: OutlinedTextRegion[],
   colourBars: Box[] = [],
+  symbols: TextFreeSymbolGroup[] = [],
 ): VectorFigureEvidence | undefined {
-  if (marks.lines.length === 0 && marks.pies.length === 0 && outlinedText.length === 0 && colourBars.length === 0) {
+  if (
+    marks.lines.length === 0 &&
+    marks.pies.length === 0 &&
+    outlinedText.length === 0 &&
+    colourBars.length === 0 &&
+    symbols.length === 0
+  ) {
     return undefined;
   }
   const box = ({ x, y, width, height }: Box): Box => ({ x, y, width, height });
@@ -37,6 +47,7 @@ export function vectorFigureEvidence(
     pies: marks.pies.map(box),
     outlinedText,
     ...(colourBars.length > 0 && { colourBars: colourBars.map(box) }),
+    ...(symbols.length > 0 && { symbols }),
   };
 }
 
@@ -53,5 +64,6 @@ export function scaleVectorFigureEvidence(evidence: VectorFigureEvidence, factor
     pies: evidence.pies.map(scale),
     outlinedText: evidence.outlinedText.map(scale),
     ...(evidence.colourBars && { colourBars: evidence.colourBars.map(scale) }),
+    ...(evidence.symbols && { symbols: evidence.symbols.map(scale) }),
   };
 }

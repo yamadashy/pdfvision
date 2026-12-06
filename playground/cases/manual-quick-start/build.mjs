@@ -122,7 +122,8 @@ The warning box reads as one unit (#263): \`read.md\` prints the heading \`${WAR
 followed directly by the box's own two sentences (\`${WARNING.lines[0]}\` / \`${WARNING.lines[1]}\`),
 then the three safety lines below the box and the footer, so question 4 is answered from the
 text order. It used to put the safety lines and the footer between the heading and its body;
-the frame drawn around the box now keeps them together.
+the frame drawn around the box now keeps them together. The box's triangle icon carries no text and
+is flagged by \`vector_symbols_no_text\` with its region (#324); the heading already says what it warns of.
 
 Everything else reads correctly. The parts list keeps each number with its name, so question 1,
 the part half of question 3 and the number references inside the steps resolve from text; the

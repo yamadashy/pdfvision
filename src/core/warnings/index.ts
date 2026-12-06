@@ -34,6 +34,7 @@ import { detectRotatedPageReadUnrotated, detectTurnedTextReadUpright } from './r
 import { detectRtlScriptText } from './rtlScript.js';
 import { detectSymbolFontSubstitution } from './symbolFontSigns.js';
 import { detectDotLeaderNoise, detectTabularNumericLayout } from './tabular.js';
+import { detectTextFreeSymbols } from './textFreeSymbols.js';
 import { detectUnresolvedArrows } from './unresolvedArrows.js';
 import { detectVectorChartLabels } from './vectorChartLabels.js';
 import {
@@ -145,6 +146,7 @@ function detectPageWarningsInPhysicalPoints(page: PageResult, context: PageWarni
   detectDenseVectorGraphics(page, context, warnings);
   detectVectorGraphicsWithoutNativeText(page, context, warnings);
   detectVectorOutlinedText(page, context, warnings);
+  detectTextFreeSymbols(page, context, warnings);
   detectRasterImageWithoutNativeText(page, context, warnings);
   detectLargeRasterLowTextOverlap(page, context, warnings);
   detectTextRowVectorBars(page, context, warnings);
