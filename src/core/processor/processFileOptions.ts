@@ -54,7 +54,9 @@ export function buildProcessDocumentOptions(options: ProcessOptions): ProcessDoc
     layout: options.layout || options.format === 'markdown' || !!options.matchesOnly,
     imageBoxes: options.imageBoxes,
     vectorBoxes: options.vectorBoxes,
-    visualRegions: options.visualRegions,
+    // matchesOnly also reports the captioned table or figure a hit belongs
+    // to, and the caption ↔ region pairing comes from the visual-region pass.
+    visualRegions: options.visualRegions || !!options.matchesOnly,
     renderVisualRegions: options.renderVisualRegions,
     formFields: options.formFields,
     links: options.links,

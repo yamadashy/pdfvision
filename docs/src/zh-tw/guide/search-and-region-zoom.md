@@ -15,7 +15,7 @@ pdfvision 可以先找到文字證據，再只渲染匹配區域。這適合讓�
 pdfvision report.pdf --search "revenue" --matches-only --json
 ```
 
-With `--matches-only`, JSON and TOON emit compact hits in the top-level `matches[]` array without page bodies. Each hit includes its page, `queryIndex` linked to the top-level `queries` array, source, text, optional context, tight `bbox`, and crop-ready `region`. Without `--matches-only`, full JSON and TOON keep hits in `pages[].matches[]` alongside the page payload; those full hits include `bbox`, but not `region`.
+With `--matches-only`, JSON and TOON emit compact hits in the top-level `matches[]` array without page bodies. Each hit includes its page, `queryIndex` linked to the top-level `queries` array, source, text, optional context, tight `bbox`, and crop-ready `region`. A hit in a table or figure caption also carries `captionedRegion` (`kind` plus a box): the region the caption names, joined with the caption. A caption hit's `region` covers only the caption line, so pass `captionedRegion` to `--render-region` when the evidence is the table or figure itself. It is omitted for hits outside a caption, and when the paired region could span more than that one table or figure. Without `--matches-only`, full JSON and TOON keep hits in `pages[].matches[]` alongside the page payload; those full hits include `bbox`, but not `region`.
 
 Full Markdown output still shows a per-page `Search matches` table when `--search` is used. With `--matches-only`, Markdown becomes a compact flat report, while JSON, XML, or TOON remain the better choice when another tool needs to consume coordinates directly.
 
