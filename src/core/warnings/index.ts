@@ -2,6 +2,7 @@ import type { ImageBox, PageAnnotation, PageResult, PageWarning, TextSpan, Vecto
 import type { InvisibleTextEvidence } from '../graphics/invisibleText.js';
 import type { OpaqueFillTextEvidence } from '../graphics/opaqueFillText.js';
 import type { VectorFigureEvidence } from '../graphics/vectorFigures.js';
+import type { BBox } from '../layout/geometry.js';
 import { detectTextOverlap } from '../warningTextOverlap/index.js';
 import { detectTextMatchesBackground } from './backgroundMatchText.js';
 import { detectDisplayMathLayout } from './displayMath.js';
@@ -33,6 +34,7 @@ import { detectRotatedPageReadUnrotated, detectTurnedTextReadUpright } from './r
 import { detectRtlScriptText } from './rtlScript.js';
 import { detectSymbolFontSubstitution } from './symbolFontSigns.js';
 import { detectDotLeaderNoise, detectTabularNumericLayout } from './tabular.js';
+import { detectUnresolvedArrows } from './unresolvedArrows.js';
 import { detectVectorChartLabels } from './vectorChartLabels.js';
 import {
   detectDenseVectorGraphics,
@@ -79,6 +81,8 @@ export interface PageWarningContext {
   colouredFills?: VectorBox[];
   /** Line-chart series, pies and outlined-text regions read from path shapes. */
   vectorFigures?: VectorFigureEvidence;
+  /** Arrows drawn on the page that did not resolve to a pair of text boxes. */
+  unresolvedArrows?: BBox[];
   /** Internal annotations used for warnings even when public
    *  `pages[].annotations` was not requested. */
   annotations?: PageAnnotation[];
@@ -186,6 +190,7 @@ function detectPageWarningsInPhysicalPoints(page: PageResult, context: PageWarni
     context.vectorFigures,
   );
   detectLayoutTableUncertainty(page, warnings);
+  detectUnresolvedArrows(page, context.unresolvedArrows, warnings);
   const readingOrderFrom = warnings.length;
   detectReadingOrderDivergence(page, blocks, warnings);
   detectFormLabelReadingOrderDivergence(page, blocks, warnings);

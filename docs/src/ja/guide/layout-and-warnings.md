@@ -101,7 +101,8 @@ visual regions は multimodal model への橋渡しとして使えます。
 - スキャン風ページでの低信頼 OCR。
 - 画像内ラベルを視覚モデルで読むべき大きなラスター領域。
 - フォーム、グラフ、ダイアグラムのような密なベクターページ。
-- coloured bars stacked in text rows, such as Gantt task bars or a horizontal bar chart, whose dates, durations, values or status are not in the text (`text_row_vector_bars`); the warning names the region to render.
+- ガントチャートのタスクバーや横棒グラフのように、テキスト行に並んだ色付きのバーで、日付・期間・値・ステータスがテキストにないもの（`text_row_vector_bars`）。警告はレンダーすべき領域を示します。
+- ページ上に描かれているものの、2つのテキストボックスに結び付けられず `layout.connections` に含まれない矢印（ガントバー間の矢印、2つの列をつなぐブロック矢印など。`vector_connectors_unresolved`）。警告はその本数とレンダーすべき領域を示します。
 
 ### Hidden Native Text
 

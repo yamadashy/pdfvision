@@ -46,6 +46,9 @@ export function warningInputsInPhysicalPoints(
       ...(context.imageBoxes && { imageBoxes: context.imageBoxes.map((box) => scaleBox(box, userUnit)) }),
       ...(context.vectorBoxes && { vectorBoxes: context.vectorBoxes.map((box) => scaleBox(box, userUnit)) }),
       ...(context.colouredFills && { colouredFills: context.colouredFills.map((box) => scaleBox(box, userUnit)) }),
+      ...(context.unresolvedArrows && {
+        unresolvedArrows: context.unresolvedArrows.map((box) => scaleBox(box, userUnit)),
+      }),
       ...(context.vectorFigures && { vectorFigures: scaleVectorFigureEvidence(context.vectorFigures, userUnit) }),
       ...(context.opaqueFillText && { opaqueFillText: scaleOpaqueFillText(context.opaqueFillText, userUnit) }),
     },

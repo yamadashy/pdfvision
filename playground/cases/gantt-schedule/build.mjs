@@ -176,7 +176,9 @@ colour, the dependency arrows and the Today line. Without that render:
 - Question 2: no status appears anywhere in the text; the legend (\`Done / On track / At risk / Late\`)
   is printed with nothing to attach it to.
 - Question 4 is answered wrongly as the plan end \`10/30/26\`.
-- Question 5: dependency arrows leave no trace; an agent can only guess from dates.
+- Question 5: the dependency arrows are not read (they join bars, not boxes of text), but
+  \`vector_connectors_unresolved\` (#322) counts them — 6 arrows: the five links and the legend's
+  sample — and names their region to render; without that render an agent can only guess from dates.
 - Question 3 cannot be answered from the text: \`Today\` is printed with the legend after the task
   list, with nothing tying it to a date (it used to fall, by luck of the stream order, between the
   week headers \`10/26\` and \`11/2\`).

@@ -15,6 +15,7 @@ import type { InvisibleTextEvidence } from './graphics/invisibleText.js';
 import type { OpaqueFillTextEvidence } from './graphics/opaqueFillText.js';
 import type { VectorFigureEvidence } from './graphics/vectorFigures.js';
 import { getCacheDir, pdfFingerprint } from './io/cache.js';
+import type { BBox } from './layout/geometry.js';
 import { buildCacheKey } from './processor/cacheKey.js';
 import { extractDocumentFeatures } from './processor/documentFeatures.js';
 import { resolveFlatRenderPaths } from './processor/flatRenderPaths.js';
@@ -257,6 +258,7 @@ export async function processDocument(filePath: string, options: ProcessDocument
     const warningVectorBoxesByPage = new Map<number, VectorBox[]>();
     const warningColouredFillsByPage = new Map<number, VectorBox[]>();
     const warningVectorFiguresByPage = new Map<number, VectorFigureEvidence>();
+    const warningUnresolvedArrowsByPage = new Map<number, BBox[]>();
     const warningAnnotationsByPage = new Map<number, PageAnnotation[]>();
     const warningSpansByPage = new Map<number, TextSpan[]>();
     const invisibleTextByPage = new Map<number, InvisibleTextEvidence>();
@@ -294,6 +296,7 @@ export async function processDocument(filePath: string, options: ProcessDocument
       warningVectorBoxesByPage.set(pageNum, data._warningVectorBoxes ?? []);
       if (data._warningColouredFills) warningColouredFillsByPage.set(pageNum, data._warningColouredFills);
       if (data._warningVectorFigures) warningVectorFiguresByPage.set(pageNum, data._warningVectorFigures);
+      if (data._warningUnresolvedArrows) warningUnresolvedArrowsByPage.set(pageNum, data._warningUnresolvedArrows);
       warningAnnotationsByPage.set(pageNum, data._warningAnnotations ?? []);
       warningSpansByPage.set(pageNum, data._warningSpans ?? []);
       if (data._invisibleText) invisibleTextByPage.set(pageNum, data._invisibleText);
@@ -378,6 +381,7 @@ export async function processDocument(filePath: string, options: ProcessDocument
         vectorBoxes: warningVectorBoxesByPage.get(p.page),
         colouredFills: warningColouredFillsByPage.get(p.page),
         vectorFigures: warningVectorFiguresByPage.get(p.page),
+        unresolvedArrows: warningUnresolvedArrowsByPage.get(p.page),
         annotations: warningAnnotationsByPage.get(p.page),
         spans: warningSpansByPage.get(p.page),
         invisibleText: invisibleTextByPage.get(p.page),
