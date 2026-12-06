@@ -301,6 +301,90 @@ describe('formatMatchesOnly', () => {
     ]);
   });
 
+  it('puts the matches before the diagnostics in every format', () => {
+    const result = makeResult([
+      makePage({
+        page: 2,
+        matches: [match({ page: 2 })],
+        warnings: [{ code: 'tabular_numeric_layout', severity: 'warning', message: 'numeric columns' }],
+      }),
+    ]);
+    const markdown = formatMatchesOnly(result, 'markdown', ['BLEU']);
+    expect(markdown.indexOf('| Page | Query |')).toBeLessThan(markdown.indexOf('## Diagnostics'));
+    const xml = formatMatchesOnly(result, 'xml', ['BLEU']);
+    expect(xml.indexOf('<match ')).toBeLessThan(xml.indexOf('<pageDiagnostics>'));
+    const json = JSON.parse(formatMatchesOnly(result, 'json', ['BLEU']));
+    const keys = Object.keys(json);
+    expect(keys.indexOf('matches')).toBeLessThan(keys.indexOf('pageDiagnostics'));
+  });
+
+  it('markdown: collapses no-hit pages to their codes when the search hit elsewhere', () => {
+    const result = makeResult([
+      makePage({
+        page: 3,
+        matches: [],
+        warnings: [
+          {
+            code: 'large_raster_low_text_overlap',
+            severity: 'warning',
+            message: 'captioned raster figure; render that region (--render-region 196.56,72,218.88,322.42)',
+          },
+        ],
+      }),
+      makePage({
+        page: 8,
+        matches: [match({ page: 8 })],
+        warnings: [{ code: 'tabular_numeric_layout', severity: 'warning', message: 'numeric columns flattened' }],
+      }),
+      makePage({
+        page: 14,
+        quality: { nativeTextStatus: 'empty' },
+        matches: [],
+        warnings: [
+          { code: 'dense_vector_graphics', severity: 'warning', message: 'many vector operations' },
+          { code: 'invisible_text', severity: 'error', message: 'text not visible' },
+        ],
+      }),
+    ]);
+    const markdown = formatMatchesOnly(result, 'markdown', ['BLEU']);
+    // The hit page keeps its warning in full.
+    expect(markdown).toContain('- **Page 8** — native: `ok`');
+    expect(markdown).toContain('**warning** (`tabular_numeric_layout`): numeric columns flattened');
+    // No-hit pages carry codes, severity when not `warning`, and non-ok quality — no message, no region.
+    expect(markdown).toContain(
+      '- **Pages without a match:** 3 `large_raster_low_text_overlap`; 14 native `empty`, `dense_vector_graphics`, `invisible_text` (error)',
+    );
+    expect(markdown).not.toContain('--render-region 196.56');
+    expect(markdown).not.toContain('many vector operations');
+    expect(markdown.match(/pdfvision docs warnings <code>/g)).toHaveLength(1);
+
+    // Structured formats keep every warning complete.
+    const json = JSON.parse(formatMatchesOnly(result, 'json', ['BLEU']));
+    expect(json.pageDiagnostics.map((d: { page: number }) => d.page)).toEqual([3, 8, 14]);
+    expect(json.pageDiagnostics[0].warnings[0].message).toContain('--render-region 196.56');
+    expect(formatMatchesOnly(result, 'xml', ['BLEU'])).toContain('--render-region 196.56');
+  });
+
+  it('markdown: keeps full warnings on every page when nothing matched', () => {
+    const result = makeResult([
+      makePage({
+        page: 9,
+        matches: [],
+        warnings: [
+          {
+            code: 'raster_backed_text_layer',
+            severity: 'warning',
+            message: 'native text appears to be an OCR layer over a raster page',
+          },
+        ],
+      }),
+    ]);
+    const markdown = formatMatchesOnly(result, 'markdown', ['ADVENTURES']);
+    expect(markdown).toContain('- **Page 9** — native: `ok`');
+    expect(markdown).toContain('native text appears to be an OCR layer over a raster page');
+    expect(markdown).not.toContain('Pages without a match');
+  });
+
   it('keeps document-wide unreadable-source scope on an all-zero XFA search', () => {
     const result = makeResult([
       makePage({

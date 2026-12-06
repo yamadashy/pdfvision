@@ -174,7 +174,9 @@ The short `pdfvision --help` lists the flags reached for most often. This topic 
                           Non-default page UserUnits are retained
                           in compact pageUserUnits metadata. Pages with warnings or non-OK native
                           or visual quality are retained in optional pageDiagnostics, including
-                          no-hit pages and all-zero searches. Applicable XFA source limitations are
+                          no-hit pages and all-zero searches; they follow the matches, and Markdown
+                          lists only warning codes for no-hit pages when anything matched.
+                          Applicable XFA source limitations are
                           summarized in optional unreadableSource. Requires --search. The full
                           pages/body payload is omitted; zero matches still exits 0 with a
                           zero-match report.
