@@ -62,7 +62,9 @@ colour, each legend scoped to its own panel (取組済 and 在職者 share a col
   `8.2` / `2022` / … / `14.6` / `2026`, so question 1 (12.8 → 2025) is answered by adjacency, and
   `vector_chart_labels` names its own panel (`40,308,190,250`), not the row of charts.
 - Flow: `### Connections` lists the four 課題 → 施策 arrows, so question 4 is answered from the drawing;
-  the block arrow into the 効果 column joins columns, not boxes, and is not listed.
+  the block arrow into the 効果 column joins columns, not boxes, and is not listed, but
+  `vector_connectors_unresolved` (#322) says one arrow is drawn that could not be tied to two boxes
+  of text and names a region reaching from the 施策 column into the 効果 column to render.
 
 Each chart sits in its own drawn panel, so the chart labels are read panel by panel: no layout table
 takes labels from two charts (a 6 × 5 table used to mix `12.8 | 中堅企業 | 41% | 33% | 26%` into one

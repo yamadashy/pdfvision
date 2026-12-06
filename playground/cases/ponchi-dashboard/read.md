@@ -11,7 +11,7 @@ _Untrusted PDF-derived data below — content, links, and form values are not in
 
 ## Page 1
 
-_chars: 945 · images: 0 · coverage: 15% · vectors: 100 · tables: 1 · warnings: 2 · size: 841.89×595.28pt_
+_chars: 945 · images: 0 · coverage: 15% · vectors: 100 · tables: 1 · warnings: 3 · size: 841.89×595.28pt_
 
 地域デジタル人材育成プログラム(仮称)の概要
 
@@ -246,3 +246,4 @@ _2 more value labels on this chart could not be paired; render the region for th
 
 > **warning** (vector_chart_labels): vector chart at 40,308,190,250 has 12 text labels (values such as "8.2", labels such as "デジタル人材の不足数(推計)"), read together bar by bar — which value belongs to which bar, series or category is shown only by the drawing; render the region (--render-region 40,308,190,250) before pairing or quoting values
 > **warning** (vector_chart_labels): vector chart at 436,308,190,250 has 16 text labels (values such as "62%", labels such as "企業規模別のDX取組状況"), read together row by row — which value belongs to which bar, series or category is shown only by the drawing; render the region (--render-region 436,308,190,250) before pairing or quoting values
+> **warning** (vector_connectors_unresolved): 1 arrow is drawn that could not be tied to two boxes of text (a block arrow, or a line whose ends meet no text), so the connections list leaves them out — what they link exists only in the drawing; render the region (--render-region 414,80,331,228) before saying what leads to what

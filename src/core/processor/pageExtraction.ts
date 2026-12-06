@@ -30,6 +30,7 @@ import { buildSolidMaskRules, buildVectorBoxes } from '../graphics/vectorBoxes.j
 import { vectorFigureEvidence } from '../graphics/vectorFigures.js';
 import { countVectorPaintOps } from '../graphics/vectorOps.js';
 import { emptyShapeSet } from '../graphics/vectorShapes.js';
+import { unresolvedArrows } from '../layout/arrows.js';
 import { buildLayout } from '../layout/index.js';
 import { buildLinks, isLinkAnnotation } from '../links/index.js';
 import { nonPrintableStats } from '../quality/nonPrintable.js';
@@ -192,6 +193,8 @@ export async function extractPageData(
         )
       : undefined;
   const layout = flags.layout ? internalLayout : undefined;
+  // Which arrows resolved is only known once the layout has read the connections.
+  const arrowsUnresolved = internalLayout ? unresolvedArrows(vectorShapes, internalLayout.connections) : [];
   const annotations = annotationsInFrame(await page.getAnnotations({ intent: 'display' }), frame);
   const formFieldCount = annotations.filter(isFormFieldAnnotation).length;
   const linkCount = annotations.filter(isLinkAnnotation).length;
@@ -368,6 +371,7 @@ export async function extractPageData(
     _warningVectorBoxes: allVectorBoxes,
     ...(colouredVectorFills.length > 0 && { _warningColouredFills: colouredVectorFills }),
     ...(vectorFigures !== undefined && { _warningVectorFigures: vectorFigures }),
+    ...(arrowsUnresolved.length > 0 && { _warningUnresolvedArrows: arrowsUnresolved }),
     ...(allPageAnnotations !== undefined && { _warningAnnotations: allPageAnnotations }),
     ...(visualRegionInput !== undefined && { _visualRegionInput: visualRegionInput }),
     ...(visibleAnnotationAppearance && { hasVisibleAnnotationAppearance: true }),

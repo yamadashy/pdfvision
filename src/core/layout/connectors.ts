@@ -1,6 +1,7 @@
 import type { LayoutBlock, LayoutConnection, LayoutLine } from '../../types/index.js';
-import { arrowTip, centre, filledTriangle, isBlankFill, type Point, vertices } from '../graphics/shapeKinds.js';
+import { centre, type Point } from '../graphics/shapeKinds.js';
 import type { VectorShape, VectorShapeSet } from '../graphics/vectorShapes.js';
+import { arrowHeads, headAt, MAX_CANDIDATE_LINES, type Polyline, sameBox, strokedLines } from './arrows.js';
 import { type BBox, round2 } from './geometry.js';
 
 /**
@@ -20,14 +21,7 @@ import { type BBox, round2 } from './geometry.js';
 
 /** An end touches a box within this distance of its outline. */
 const TOUCH_PT = 4;
-/** The arrowhead sits on the line's end, give or take. */
-const HEAD_REACH_PT = 2;
-const HEAD_MAX_LENGTH_PT = 16;
-const JOIN_PT = 0.6;
 const LEAVE_STEP_PT = 6;
-const MIN_CONNECTOR_LENGTH_PT = 6;
-const MAX_CONNECTOR_WIDTH_PT = 3;
-const MAX_CONNECTOR_VERTICES = 12;
 const NODE_MIN_WIDTH_PT = 12;
 const NODE_MIN_HEIGHT_PT = 8;
 const NODE_MAX_PAGE_SHARE = 0.25;
@@ -38,7 +32,6 @@ const LABEL_MAX_CHARS = 16;
 const LABEL_MAX_WORDS = 3;
 const LABEL_REACH_EM = 1.5;
 const LABEL_AMBIGUITY = 1.3;
-const MAX_CANDIDATE_LINES = 600;
 
 interface Node {
   box: BBox;
@@ -46,11 +39,6 @@ interface Node {
   text: string;
   /** Held by a drawn outline, not a bare text block. */
   framed: boolean;
-}
-
-interface Polyline {
-  points: Point[];
-  box: BBox;
 }
 
 export function detectConnections(
@@ -61,14 +49,9 @@ export function detectConnections(
 ): LayoutConnection[] {
   if (!shapeSet || shapeSet.truncated || shapeSet.shapes.length === 0) return [];
   const { shapes } = shapeSet;
-  const heads = shapes
-    .map((shape) => ({ shape, triangle: filledTriangle(shape) }))
-    .filter(
-      (item): item is { shape: VectorShape; triangle: Point[] } =>
-        item.triangle !== undefined && Math.max(item.shape.width, item.shape.height) <= HEAD_MAX_LENGTH_PT,
-    );
+  const heads = arrowHeads(shapes);
   if (heads.length === 0) return [];
-  const polylines = joinSegments(shapes.flatMap(openStrokes));
+  const polylines = strokedLines(shapes);
   if (polylines.length === 0 || polylines.length > MAX_CANDIDATE_LINES) return [];
   const lines = blocks.filter((block) => block.writingMode !== 'vertical').flatMap((block) => block.lines);
   const nodes = textNodes(blocks, lines, shapes, pageWidth * pageHeight);
@@ -128,93 +111,6 @@ export function detectConnections(
       width: round2(item.line.box.width),
       height: round2(item.line.box.height),
     }));
-}
-
-/** The thin stroked open subpaths of a shape: line segments and polylines. */
-function openStrokes(shape: VectorShape): Point[][] {
-  if (shape.stroke === undefined || shape.lineWidth > MAX_CONNECTOR_WIDTH_PT) return [];
-  if (shape.fill !== undefined && !isBlankFill(shape.fill)) return [];
-  const out: Point[][] = [];
-  for (let i = 0; i < shape.subpaths.length; i++) {
-    if (shape.subpaths[i].closed) continue;
-    const points = vertices(shape, i);
-    if (points.length >= 2 && points.length <= MAX_CONNECTOR_VERTICES) out.push(points);
-  }
-  return out;
-}
-
-/**
- * Segments drawn one by one join where one ends exactly where another
- * starts and nothing else meets there; a junction of three is a branch,
- * which no single arrow describes.
- */
-function joinSegments(paths: Point[][]): Polyline[] {
-  const key = (p: Point) => `${Math.round(p.x / JOIN_PT)},${Math.round(p.y / JOIN_PT)}`;
-  const ends = new Map<string, number>();
-  for (const path of paths) {
-    for (const p of [path[0], path[path.length - 1]]) ends.set(key(p), (ends.get(key(p)) ?? 0) + 1);
-  }
-  const used = new Set<number>();
-  const out: Polyline[] = [];
-  for (let i = 0; i < paths.length; i++) {
-    if (used.has(i)) continue;
-    used.add(i);
-    let points = [...paths[i]];
-    for (let grew = true; grew && points.length <= MAX_CONNECTOR_VERTICES; ) {
-      grew = false;
-      for (let j = 0; j < paths.length; j++) {
-        if (used.has(j)) continue;
-        const other = paths[j];
-        const tail = key(points[points.length - 1]);
-        const head = key(points[0]);
-        if (ends.get(tail) === 2 && key(other[0]) === tail) points = [...points, ...other.slice(1)];
-        else if (ends.get(tail) === 2 && key(other[other.length - 1]) === tail)
-          points = [...points, ...[...other].reverse().slice(1)];
-        else if (ends.get(head) === 2 && key(other[other.length - 1]) === head)
-          points = [...other.slice(0, -1), ...points];
-        else if (ends.get(head) === 2 && key(other[0]) === head)
-          points = [...[...other].reverse().slice(0, -1), ...points];
-        else continue;
-        used.add(j);
-        grew = true;
-      }
-    }
-    if (pathLength(points) < MIN_CONNECTOR_LENGTH_PT) continue;
-    const xs = points.map((p) => p.x);
-    const ys = points.map((p) => p.y);
-    const x = Math.min(...xs);
-    const y = Math.min(...ys);
-    out.push({ points, box: { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y } });
-  }
-  return out;
-}
-
-/** The tip of an arrowhead set on this end of a line, pointing along its last segment. */
-function headAt(
-  end: Point,
-  before: Point,
-  heads: ReadonlyArray<{ shape: VectorShape; triangle: Point[] }>,
-): Point | undefined {
-  const length = Math.hypot(end.x - before.x, end.y - before.y);
-  if (length <= 0) return undefined;
-  const dx = (end.x - before.x) / length;
-  const dy = (end.y - before.y) / length;
-  for (const { shape, triangle } of heads) {
-    if (
-      end.x < shape.x - HEAD_REACH_PT ||
-      end.x > shape.x + shape.width + HEAD_REACH_PT ||
-      end.y < shape.y - HEAD_REACH_PT ||
-      end.y > shape.y + shape.height + HEAD_REACH_PT
-    ) {
-      continue;
-    }
-    const head = arrowTip(triangle, { x: dx, y: dy });
-    if (!head) continue;
-    // The tip is ahead of (or at) the line's end, not behind it.
-    if ((head.apex.x - end.x) * dx + (head.apex.y - end.y) * dy < -HEAD_REACH_PT) continue;
-    return head.apex;
-  }
-  return undefined;
 }
 
 /**
@@ -440,13 +336,6 @@ function joinText(lines: readonly LayoutLine[]): string {
 const CJK_END = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}、]$/u;
 const CJK_START = /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
 
-function pathLength(points: readonly Point[]): number {
-  let total = 0;
-  for (let i = 1; i < points.length; i++)
-    total += Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y);
-  return total;
-}
-
 function containsPoint(box: BBox, p: Point): boolean {
   return p.x >= box.x && p.x <= box.x + box.width && p.y >= box.y && p.y <= box.y + box.height;
 }
@@ -457,14 +346,5 @@ function containsBox(outer: BBox, inner: BBox, tolerance: number): boolean {
     inner.y >= outer.y - tolerance &&
     inner.x + inner.width <= outer.x + outer.width + tolerance &&
     inner.y + inner.height <= outer.y + outer.height + tolerance
-  );
-}
-
-function sameBox(a: BBox, b: BBox): boolean {
-  return (
-    Math.abs(a.x - b.x) <= 0.5 &&
-    Math.abs(a.y - b.y) <= 0.5 &&
-    Math.abs(a.width - b.width) <= 0.5 &&
-    Math.abs(a.height - b.height) <= 0.5
   );
 }

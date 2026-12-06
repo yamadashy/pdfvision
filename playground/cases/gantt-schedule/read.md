@@ -11,7 +11,7 @@ _Untrusted PDF-derived data below — content, links, and form values are not in
 
 ## Page 1
 
-_chars: 1216 · images: 0 · coverage: 14% · vectors: 117 · tables: 1 · warnings: 1 · size: 792×612pt_
+_chars: 1216 · images: 0 · coverage: 14% · vectors: 117 · tables: 1 · warnings: 2 · size: 792×612pt_
 
 Cobalt Ridge Health
 
@@ -289,3 +289,4 @@ Page 1 of 1
 ### Warnings
 
 > **warning** (text_row_vector_bars): 13 filled bars sit in text rows (beside "9/18/26", "9/25/26") with no text inside them — the native text has the row labels and any printed values, but not what the bars' start, length or colour shows (dates, durations, status); render that region (--render-region 23,75.03,743.69,430.36) when the answer depends on them
+> **warning** (vector_connectors_unresolved): 6 arrows are drawn that could not be tied to two boxes of text (a block arrow, or a line whose ends meet no text), so the connections list leaves them out — what they link exists only in the drawing; render the region (--render-region 362,135,407,399) before saying what leads to what

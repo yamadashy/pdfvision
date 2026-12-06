@@ -12,6 +12,7 @@ import type {
 import type { InvisibleTextEvidence } from '../graphics/invisibleText.js';
 import type { OpaqueFillTextEvidence } from '../graphics/opaqueFillText.js';
 import type { VectorFigureEvidence } from '../graphics/vectorFigures.js';
+import type { BBox } from '../layout/geometry.js';
 import type { BuildVisualRegionsInput } from '../visualRegions/index.js';
 
 export interface PageData {
@@ -56,6 +57,8 @@ export interface PageData {
   _warningColouredFills?: VectorBox[];
   /** Line-chart series, pies and outlined-text regions found from path shapes, for figure warnings. */
   _warningVectorFigures?: VectorFigureEvidence;
+  /** Arrows drawn on the page that `layout.connections` does not list, for the unresolved-arrow warning. */
+  _warningUnresolvedArrows?: BBox[];
   _warningAnnotations?: PageAnnotation[];
   _visualRegionInput?: BuildVisualRegionsInput;
   hasVisibleAnnotationAppearance?: boolean;

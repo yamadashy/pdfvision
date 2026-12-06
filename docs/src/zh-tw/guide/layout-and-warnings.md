@@ -102,6 +102,7 @@ visual regions 可以作為到多模態模型的橋樑：
 - 內部標籤可能需要視覺模型讀取的大型 raster 區域。
 - 表單、圖表或示意圖這樣的密集向量頁面。
 - coloured bars stacked in text rows, such as Gantt task bars or a horizontal bar chart, whose dates, durations, values or status are not in the text (`text_row_vector_bars`); the warning names the region to render.
+- arrows drawn on the page that could not be tied to two boxes of text — an arrow between Gantt bars, a block arrow joining two columns — and so are not in `layout.connections` (`vector_connectors_unresolved`); the warning counts them and names the region to render.
 
 ### Hidden Native Text
 
