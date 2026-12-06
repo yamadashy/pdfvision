@@ -101,8 +101,8 @@ visual regions 可以作為到多模態模型的橋樑：
 - 掃描頁上的低信心 OCR。
 - 內部標籤可能需要視覺模型讀取的大型 raster 區域。
 - 表單、圖表或示意圖這樣的密集向量頁面。
-- coloured bars stacked in text rows, such as Gantt task bars or a horizontal bar chart, whose dates, durations, values or status are not in the text (`text_row_vector_bars`); the warning names the region to render.
-- arrows drawn on the page that could not be tied to two boxes of text — an arrow between Gantt bars, a block arrow joining two columns — and so are not in `layout.connections` (`vector_connectors_unresolved`); the warning counts them and names the region to render.
+- 排列在文字列中的彩色長條，例如甘特圖的任務條或水平長條圖，其日期、工期、數值或狀態不在文字中（`text_row_vector_bars`）；警告會指出需要渲染的區域。
+- 頁面上繪製的箭頭無法對應到兩個文字框，因此不在 `layout.connections` 中（例如甘特條之間的箭頭、連接兩欄的區塊箭頭；`vector_connectors_unresolved`）；警告會指出箭頭數量和需要渲染的區域。
 
 ### Hidden Native Text
 
