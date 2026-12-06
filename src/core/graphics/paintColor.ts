@@ -27,6 +27,14 @@ export function parseHexColor(value: string | undefined): Rgb | undefined {
   return [Number.parseInt(full[1], 16), Number.parseInt(full[2], 16), Number.parseInt(full[3], 16)];
 }
 
+/** A `#rrggbb` fill that is not white or nearly so. Patterns and unknown colours are not counted. */
+export function isVisibleNonWhiteColor(value: string | undefined): boolean {
+  const match = value ? /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/u.exec(value) : null;
+  if (!match) return false;
+  const [r, g, b] = match.slice(1).map((hex) => Number.parseInt(hex, 16) / 255);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.94;
+}
+
 export function isDarkColor(value: string | undefined): boolean {
   const rgb = parseHexColor(value);
   if (!rgb) return false;

@@ -211,6 +211,14 @@ export interface PageLayout {
    */
   charts?: LayoutChart[];
   /**
+   * Filled bars set in text rows (a Gantt chart's task bars, a horizontal
+   * bar chart), read as raw values: the row's text, the fill colour and its
+   * legend name, and the axis labels at the bar's ends where an evenly
+   * spaced label row runs along the bars. Present only where
+   * `text_row_vector_bars` finds the bars.
+   */
+  rowBars?: LayoutRowBars[];
+  /**
    * The page's margin line numbers: a column of consecutive integers on the
    * line grid beside the text. The numbers are left out of the text and set
    * on the lines they number as {@link LayoutLine.lineNumber}.
@@ -237,6 +245,37 @@ export interface LayoutChartValue {
   /** The axis label under the point or bar, or the label at the left of a horizontal bar. */
   category?: string;
   /** The value label's bbox. */
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface LayoutRowBars {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  /** The bars, top to bottom. */
+  bars: LayoutRowBar[];
+}
+
+export interface LayoutRowBar {
+  /** Text on the bar's row to its left, cell by cell, joined with ` · `. */
+  row: string;
+  /**
+   * The axis label over the bar's first stretch: the label centred on the
+   * cell its left end falls in. Omitted, with `end`, when no evenly spaced,
+   * non-numeric label row runs along the bars.
+   */
+  start?: string;
+  /** The axis label over the bar's last stretch. */
+  end?: string;
+  /** Fill colour, `#rrggbb`. */
+  colour: string;
+  /** The legend name keyed to the fill colour, when the page's legend names it once. */
+  legend?: string;
+  /** The bar's bbox. */
   x: number;
   y: number;
   width: number;

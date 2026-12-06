@@ -30,6 +30,7 @@ pdfvision document.pdf --layout --format json
 - answers drawn on a form: a tick or cross over a drawn □, a dot in a ○, reported in `layout.markedText` as `checked` / `unchecked` / `selected` / `unselected` with the option's label and the question at the row's left (Markdown: `### Choice marks`), on pages where at least one box is marked.
 - arrows between boxes of text (a flowchart, a process diagram) in `layout.connections` as `from` → `to` with the label beside the arrow (Markdown: `### Connections`, `- A → B (Yes)`), when both ends touch boxes of text and an arrowhead gives the direction.
 - chart values paired with their series by colour in `layout.charts`: a legend swatch's colour matched to a line, slice or bar segment (including bars an office suite paints as one path per series) and the value label set on it, with the axis category (Markdown: `### Chart values`, a series × category grid); a layout-table row made of a chart's legend names is dropped instead of becoming a shifted header, and charts set side by side in their own drawn panels are read panel by panel, so a table row does not join one chart's labels to the next chart's or to a table beside it. See `pdfvision docs visual`.
+- テキスト行に並んだバー（ガントチャートのタスクバー、横棒グラフ）を `layout.rowBars` に出します。バーごとに、その行のテキスト、塗り色、その色に対応する凡例名、そしてバーに沿って等間隔に並ぶ数値以外のラベル行（週の開始日、月）がある場合は、バーの始まりと終わりの区間に掛かるラベルを返します（Markdown: `### Bars in rows`）。値の軸、間隔が不揃いなラベル、ラベルなしの場合は行と色だけを返し、日付を推測では作りません。`pdfvision docs visual` を参照。
 - turned text: a sideways table or text box on an upright page, or a landscape sheet set onto a portrait page without `/Rotate`, is read in its own upright frame — lines, row order and tables as a reader turning the page sees them. Its blocks and tables carry `rotation` (the clockwise turn that shows it upright, as `/Rotate` counts it) and keep page-frame bboxes; Markdown notes where the region starts. A turned axis title, margin stamp or header cell is left as before.
 - names set one glyph per text object along a curve or a turned line (map labels, seals) are joined in curve order into one run, so `QUAYSIDE WALK` reads and searches as written.
 - a justified line stretched so far that its word spaces look like column gutters is read as one line when a prose line beside it fills the same measure.
@@ -101,7 +102,7 @@ visual regions は multimodal model への橋渡しとして使えます。
 - スキャン風ページでの低信頼 OCR。
 - 画像内ラベルを視覚モデルで読むべき大きなラスター領域。
 - フォーム、グラフ、ダイアグラムのような密なベクターページ。
-- ガントチャートのタスクバーや横棒グラフのように、テキスト行に並んだ色付きのバーで、日付・期間・値・ステータスがテキストにないもの（`text_row_vector_bars`）。警告はレンダーすべき領域を示します。
+- ガントチャートのタスクバーや横棒グラフのように、テキスト行に並んだ色付きのバーで、日付・期間・値・ステータスがテキストにないもの（`text_row_vector_bars`）。警告は `### Bars in rows` を案内し、軸を読めたかどうかと、残りを確認するためにレンダーすべき領域を示します。
 - ページ上に描かれているものの、2つのテキストボックスに結び付けられず `layout.connections` に含まれない矢印（ガントバー間の矢印、2つの列をつなぐブロック矢印など。`vector_connectors_unresolved`）。警告はその本数とレンダーすべき領域を示します。
 - 枠（ひし形・三角形・円・正方形）の中に小さな絵を描いただけで、中にも上にもテキストがない記号。安全データシートの危険有害性ピクトグラム、警告標識、アイコンなど（`vector_symbols_no_text`）。どの記号が印刷されているかはテキストにないため、警告はレンダーすべき領域を示します。
 

@@ -14,7 +14,7 @@ interface PageLayout {
   blocks: LayoutBlock[];     // in approximate reading order (multi-column aware)
   tables?: LayoutTable[];    // row-major hints for aligned numeric tables
   markedText?: LayoutMarkedText[]; // side lines (below), drawn choices
-  connections?: LayoutConnection[]; charts?: LayoutChart[]; // marks, arrows, charts: `pdfvision docs visual`
+  connections?: LayoutConnection[]; charts?: LayoutChart[]; rowBars?: LayoutRowBars[]; // marks, arrows, charts, bars: `pdfvision docs visual`
   lineNumbers?: { first: number; last: number }; // margin line numbers, left out of the text (`pdfvision docs schema`)
 }
 

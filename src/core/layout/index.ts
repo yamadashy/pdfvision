@@ -15,7 +15,8 @@ import { extractMarginLineNumbers, type MarginNumberColumn, numberLines } from '
 import { assembleDisplayMath } from './math/index.js';
 import { orderLayoutBlocks } from './regionOrder.js';
 import { detectLayoutRegions, type LayoutGraphics, type LayoutRegion } from './regions.js';
-import { alignedRowRegions, readAlignedRows } from './rows/index.js';
+import { readRowBars } from './rowBarValues.js';
+import { alignedRowRegions, cellLines, readAlignedRows } from './rows/index.js';
 import { sideLineMarks } from './sideLines.js';
 import { tableRules } from './tableRules.js';
 import { detectLayoutTables } from './tables.js';
@@ -279,7 +280,7 @@ function gridRegions(grids: readonly LayoutBlock[][]): LayoutRegion[] {
   }));
 }
 
-/** Meaning carried only by vector marks beside the text: side lines, drawn answers, arrows between boxes. */
+/** Meaning carried only by vector marks beside the text: side lines, drawn answers, arrows between boxes, bars in rows. */
 function withMarks(
   layout: PageLayout,
   spans: readonly TextSpan[],
@@ -294,9 +295,11 @@ function withMarks(
     ...choiceMarks(spans, graphics?.vectorShapes),
   ];
   const connections = detectConnections(layout.blocks, graphics?.vectorShapes, pageWidth, pageHeight);
+  const rowBars = readRowBars(cellLines(layout.blocks), spans, graphics?.vectorShapes, pageWidth);
   return {
     ...layout,
     ...(markedText.length > 0 && { markedText }),
     ...(connections.length > 0 && { connections }),
+    ...(rowBars.length > 0 && { rowBars }),
   };
 }
