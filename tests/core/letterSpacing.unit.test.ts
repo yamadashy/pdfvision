@@ -128,6 +128,41 @@ describe('removeTrackingSpaces', () => {
     const cells = spread('ABCD', 72, 12, 0);
     expect(texts(removeTrackingSpaces(cells, hints))).toEqual(texts(cells));
   });
+
+  it('keeps the punctuation drawn in a tracked word on that word', () => {
+    const hints = new Map([['f1', { trackedWords: 'DESIGN,\u0000BUILD.' }]]);
+    expect(texts(removeTrackingSpaces(spread('DESIGN, BUILD.', 72, 12, 22), hints))).toEqual(['DESIGN, BUILD.']);
+  });
+
+  it('joins tracked figures only on a line with a tracked word', () => {
+    const hints = new Map([['f1', { trackedWords: 'REPORT\u00002026' }]]);
+    expect(texts(removeTrackingSpaces(spread('REPORT 2026', 72, 12, 22), hints))).toEqual(['REPORT 2026']);
+    const alone = spread('2026', 72, 12, 0);
+    expect(texts(removeTrackingSpaces(alone, hints))).toEqual(texts(alone));
+  });
+});
+
+describe('faked small caps', () => {
+  const capsHints = new Map([['f1', { trackedWords: 'ROVER' }]]);
+  const caps = (initial: string, gap: number, initialSize = 10, capsSize = 8) => [
+    item(initial, 72, initial.length * 5 - 0.6, 700, initialSize),
+    item('ROVER', 72 + initial.length * 5 - 0.6 + gap, 30, 700, capsSize),
+  ];
+
+  it('joins a full-size capital to the smaller tracked capitals after it', () => {
+    expect(texts(removeTrackingSpaces(caps('G', 1.5), capsHints))).toEqual(['GROVER']);
+    expect(texts(removeTrackingSpaces(caps('the G', 1.5), capsHints))).toEqual(['the GROVER']);
+  });
+
+  it('keeps a word space, a capital inside a word, and capitals of one size apart', () => {
+    expect(texts(removeTrackingSpaces(caps('A', 2.6), capsHints))).toEqual(['A', 'ROVER']);
+    expect(texts(removeTrackingSpaces(caps('theG', 1.5), capsHints))).toEqual(['theG', 'ROVER']);
+    expect(texts(removeTrackingSpaces(caps('G', 1.5, 8), capsHints))).toEqual(['G', 'ROVER']);
+    expect(texts(removeTrackingSpaces(caps('G', 1.5), new Map([['f1', { trackedWords: 'OTHER' }]])))).toEqual([
+      'G',
+      'ROVER',
+    ]);
+  });
 });
 
 describe('joinJustifiedGlyphRuns', () => {

@@ -60,7 +60,7 @@ BRIGHTWATER LOGISTICS · Internal · Page 1 of 2
 
 > **warning** (faint_text): 1 extracted native text passage is drawn faint, at low contrast against the paint behind it: "DRAFT" (bbox 83.13,143.87,431.08,492.82) — a reader sees it greyed out, while the text above carries it like any other line; on a slide deck this is usually an item not yet revealed on this overlay step, elsewhere a watermark or dimmed text; render a listed bbox (--render-region x,y,w,h) before treating it as content the page shows
 > **warning** (text_overlap): block bboxes overlap (792.7pt²) — text from different blocks may visually collide
-> **warning** (text_overlap): block bboxes overlap (14308.2pt²) — text from different blocks may visually collide
+> **warning** (text_overlap): block bboxes overlap (14303.2pt²) — text from different blocks may visually collide
 > **warning** (text_overlap): block bboxes overlap (7294.3pt²) — text from different blocks may visually collide
 > **warning** (text_overlap): block bboxes overlap (6570.2pt²) — text from different blocks may visually collide
 

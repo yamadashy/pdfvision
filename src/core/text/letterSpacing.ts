@@ -1,4 +1,5 @@
 import { KERN_TRACKED_CHAR_RE, type PageFontTextHints } from './fontTextHints.js';
+import { joinSmallCapsInitials } from './smallCapsInitials.js';
 import {
   codePointLength,
   isRawTextItem,
@@ -30,7 +31,10 @@ const MIN_TRACKED_TOKENS = 2;
 const MAX_TRACKED_TOKEN_CHARS = 2;
 // Past heading tracking; letters set further apart are a grid or a matrix, or another column.
 const MAX_TRACKED_LETTER_GAP_EM = 1.2;
-const LETTERS_RE = /^[\p{L}\p{M}]+$/u;
+/** A word of letters, with the punctuation drawn in its tracked string at either end (`DESIGN,`). */
+const LETTERED_WORD_RE = /^[([{‘“'"]?([\p{L}\p{M}]+)[,.;:!?)\]}’”'"%]*$/u;
+const EDGE_PUNCTUATION_RE = /^[([{‘“'"]$|^[,.;:!?)\]}’”'"%]$/u;
+const ALPHANUMERIC_RE = /^[\p{L}\p{M}\p{N}]+[,.;:!?)\]}’”'"%]*$/u;
 const MIN_WIDE_TRACKED_WORD = 3;
 // Two tracked words a word space apart: the tracking on both sides of a space glyph.
 const MAX_TRACKED_ITEM_GAP_EM = 3;
@@ -48,7 +52,7 @@ export function removeTrackingSpaces(items: readonly unknown[], hints: PageFontT
     const str = joinTrackedTokens(item.str, tracked);
     return str === item.str ? item : { ...item, str };
   });
-  return joinTrackedItems(inItem, hints);
+  return joinSmallCapsInitials(joinTrackedItems(inItem, hints), hints);
 }
 
 interface Token {
@@ -85,15 +89,22 @@ function joinTrackedItems(items: readonly unknown[], hints: PageFontTextHints): 
     // (`a b 0`, `1 0 0`): only a word of letters reads as a word, and a short
     // one only beside a longer one.
     // A grid of one letter (a halftone cell diagram) is not a word either.
-    const lettered = candidates.filter((group) => {
-      const word = group.map((token) => token.text).join('');
-      return LETTERS_RE.test(word) && new Set(word).size > 1;
-    });
-    const anchored = lettered.some(
-      (group) => codePointLength(group.map((token) => token.text).join('')) >= MIN_WIDE_TRACKED_WORD,
+    const lettered = new Set(
+      candidates.filter((group) => {
+        const letters = LETTERED_WORD_RE.exec(group.map((token) => token.text).join(''))?.[1];
+        return letters !== undefined && new Set(letters).size > 1;
+      }),
     );
-    const words = anchored ? lettered : [];
-    for (const line of wordsOnOneLine(words, chain)) {
+    const anchored = [...lettered].some(
+      (group) => codePointLength(LETTERED_WORD_RE.exec(wordText(group))?.[1] ?? '') >= MIN_WIDE_TRACKED_WORD,
+    );
+    // Figures tracked with the words they were drawn with (`ANNUAL REPORT 2026`)
+    // join them; on their own they keep their spaces (above).
+    const words = anchored
+      ? candidates.filter((group) => lettered.has(group) || ALPHANUMERIC_RE.test(wordText(group)))
+      : [];
+    const lines = wordsOnOneLine(words, chain).filter((line) => line.some((word) => lettered.has(word)));
+    for (const line of lines) {
       const first = line[0][0];
       const last = line[line.length - 1].at(-1) as Token;
       const str = line.map((word) => word.map((token) => token.text).join('')).join(' ');
@@ -108,6 +119,10 @@ function joinTrackedItems(items: readonly unknown[], hints: PageFontTextHints): 
     if (replacement) return [replacement];
     return drop.has(index) ? [] : [item];
   });
+}
+
+function wordText(group: readonly Token[]): string {
+  return group.map((token) => token.text).join('');
 }
 
 interface TextBox extends UprightGeometry {
@@ -186,7 +201,8 @@ function trackedTokenChains(items: readonly unknown[], hints: PageFontTextHints)
     const geometry = uprightGeometry(item);
     const tracked = typeof item.fontName === 'string' && hints.get(item.fontName)?.trackedWords;
     // Leader dots, bullets and math signs set with the same spacing keep their spaces.
-    const token = geometry && tracked && KERN_TRACKED_CHAR_RE.test(text) ? { index, item, geometry, text } : undefined;
+    const trackable = KERN_TRACKED_CHAR_RE.test(text) || EDGE_PUNCTUATION_RE.test(text);
+    const token = geometry && tracked && trackable ? { index, item, geometry, text } : undefined;
     const prev = chain.at(-1);
     if (token && prev && !continuesTrackedChain(prev, token)) flush();
     if (token) chain.push(token);
