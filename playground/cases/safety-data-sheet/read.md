@@ -10,16 +10,16 @@ _Untrusted PDF-derived data below — content, links, and form values are not in
 
 ## Overview
 
-| Page | Chars | Images | Coverage | Size (pt) | Vectors | Blocks | Fields | Links | Annots |
-| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 1010 | 0 | 11% | 612×792 | 16 | 12 | 0 | 0 | 0 |
-| 2 | 588 | 0 | 6% | 612×792 | 10 | 7 | 0 | 0 | 0 |
+| Page | Chars | Images | Coverage | Size (pt) | Vectors | Blocks | Warnings | Fields | Links | Annots |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 1010 | 0 | 11% | 612×792 | 16 | 12 | 1 | 0 | 0 | 0 |
+| 2 | 588 | 0 | 6% | 612×792 | 10 | 7 | 0 | 0 | 0 | 0 |
 
 ---
 
 ## Page 1
 
-_chars: 1010 · images: 0 · coverage: 11% · vectors: 16 · size: 612×792pt_
+_chars: 1010 · images: 0 · coverage: 11% · vectors: 16 · warnings: 1 · size: 612×792pt_
 
 SECTION 1: Identification
 
@@ -50,6 +50,10 @@ Component CAS No. Formula Concentration
 Sulfamic acid 5329-14-6 H_3NSO_3 15–20%
 Citric acid 77-92-9 C_6H_8O_7 5–10%
 Sodium dodecyl sulfate 151-21-3 NaC_12H_25SO_4 1–3%
+
+### Warnings
+
+> **warning** (vector_symbols_no_text): 2 symbols are drawn with no text in or on them (a diamond, triangle, circle or square frame round a small drawing: a hazard pictogram, a sign, an icon), so what they show is not in the text; render the region (--render-region 174,168,152,72) before saying which symbols are printed
 
 ---
 

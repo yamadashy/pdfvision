@@ -65,6 +65,7 @@ export const CLI_WARNING_CODES: readonly string[] = [
   "vector_connectors_unresolved",
   "vector_graphics_no_native_text",
   "vector_outlined_text",
+  "vector_symbols_no_text",
   "xfa_fields_only",
   "xfa_form",
   "xfa_static_content",

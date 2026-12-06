@@ -71,7 +71,7 @@ export function isFilledDot(shape: VectorShape): boolean {
   return isRound(shape);
 }
 
-function isRound(shape: VectorShape): boolean {
+export function isRound(shape: VectorShape): boolean {
   const points = vertices(shape);
   const curved = shape.curves >= 4 && points.length <= 16;
   const polygon = shape.curves === 0 && points.length >= 12;

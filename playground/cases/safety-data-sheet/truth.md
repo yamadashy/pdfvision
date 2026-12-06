@@ -2,7 +2,8 @@
 
 - **Stresses:** GHS hazard pictograms as text-free vector diamonds; signal word and H/P statement codes; composition table with chemical formulas set with real subscripts and CAS numbers; units with superscripts; ions with superscript charges in prose; white-on-dark section bars; repeated product line and page count
 - **Families:** vector-meaning, math, tables, structure
-- **Status:** known-gap (#265)
+- **Status:** ok
+- **Showcase:** The hazard pictograms are vector diamonds with no text in or on them, and the signal word and H-statements beside them do not say which pictograms are printed.
 
 Two Letter pages of an SDS for **KALKO HX-40 Descaler**, sections 1–3 on page 1 and 9–10 on page 2.
 
@@ -51,5 +52,7 @@ subscripts marked (`H_3NSO_3`, `NaC_12H_25SO_4`), the density keeps its superscr
 with its text (`H335 May cause respiratory irritation.`), as are section 1's labels with their values
 and section 9's properties (#301).
 
-**Known gap:** the hazard pictograms leave no trace and nothing warns, so question 3 has no answer
-(the signal word and H-statements hint at corrosion, not at which pictograms are printed).
+Question 3 is recovered through a warning: the pictograms are drawn with no text, and the signal word
+and H-statements hint at corrosion, not at which pictograms are printed. Page 1 carries
+`vector_symbols_no_text` (2 symbols) naming one region round both diamonds; rendering it shows the
+corrosion and exclamation-mark pictograms (#324).
