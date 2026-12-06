@@ -13,6 +13,7 @@ import {
   renameSync,
   rmSync,
   type Stats,
+  unlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
@@ -20,6 +21,9 @@ import { basename, dirname, isAbsolute, join, normalize, parse, resolve, win32 }
 
 export const CACHE_ROOT_MARKER_NAME = '.pdfvision-cache-root';
 export const CACHE_ROOT_MARKER_CONTENT = 'pdfvision-cache-root:v1\n';
+/** Staging files for the marker; a creator writes one fully, then renames it into place. */
+const MARKER_STAGING_PATTERN = /^\.pdfvision-cache-root\.tmp-[a-f0-9]{24}$/;
+const MARKER_VALIDATION_ATTEMPTS = 5;
 
 const ROOT_MODE = 0o700;
 const MARKER_MODE = 0o600;
@@ -211,7 +215,15 @@ function assertChildDirectory(path: string, stat: Stats): void {
   assertOwned(stat, path);
 }
 
+class CachePathIdentityChangedError extends Error {}
+
 function assertMarkerStat(path: string, stat: Stats): void {
+  // A marker with no links was replaced while it was being validated, which
+  // concurrent first-run creators do with identical markers. Report it as an
+  // identity change so callers that tolerate a concurrent creator re-read it.
+  if (stat.nlink === 0) {
+    throw new CachePathIdentityChangedError(`Cache path identity changed while validating ${path}`);
+  }
   if (stat.isSymbolicLink() || !stat.isFile()) {
     throw new Error(`Refusing to use cache root: ownership marker at ${path} is not a regular file`);
   }
@@ -236,7 +248,7 @@ export function sameIdentity(a: Stats, b: Stats): boolean {
 
 function assertSameIdentity(expected: Stats, actual: Stats, path: string): void {
   if (!sameIdentity(expected, actual)) {
-    throw new Error(`Cache path identity changed while validating ${path}`);
+    throw new CachePathIdentityChangedError(`Cache path identity changed while validating ${path}`);
   }
 }
 
@@ -273,33 +285,80 @@ function validateMarker(root: string): Stats {
   }
 }
 
+/**
+ * Validate a marker that a concurrent first-run creator may still be
+ * publishing. Publication is an atomic rename of a complete file, so the
+ * only transient state is two creators renaming identical markers over each
+ * other; that surfaces as an identity change and is re-read. Every attempt
+ * applies the full marker check.
+ */
+function validateMarkerAllowingConcurrentCreator(root: string): Stats {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return validateMarker(root);
+    } catch (error) {
+      if (!(error instanceof CachePathIdentityChangedError) || attempt >= MARKER_VALIDATION_ATTEMPTS) throw error;
+    }
+  }
+}
+
+function removeStagingFile(path: string): void {
+  try {
+    unlinkSync(path);
+  } catch (error) {
+    if (errorCode(error) !== 'ENOENT') throw error;
+  }
+}
+
+function publishStagedMarker(stagingPath: string, markerPath: string): void {
+  try {
+    renameSync(stagingPath, markerPath);
+  } catch (error) {
+    // Windows refuses to replace a file another process has open. That only
+    // happens when a concurrent creator published first.
+    if (!['EPERM', 'EACCES', 'EEXIST'].includes(errorCode(error) ?? '') || !tryLstat(markerPath)) throw error;
+  }
+}
+
+/**
+ * Publish the marker atomically: write the full content to a private staging
+ * file, then rename it into place. Creating the marker in place left a window
+ * where a concurrent process saw an empty marker and refused the root.
+ */
 function createMarker(root: string): void {
   const markerPath = join(root, CACHE_ROOT_MARKER_NAME);
-  let fd: number;
-  try {
-    fd = openSync(markerPath, noFollowFlags(constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL), MARKER_MODE);
-  } catch (error) {
-    if (errorCode(error) === 'EEXIST') {
-      validateMarker(root);
-      return;
+  if (!tryLstat(markerPath)) {
+    const stagingPath = join(root, `${CACHE_ROOT_MARKER_NAME}.tmp-${randomBytes(12).toString('hex')}`);
+    const fd = openSync(
+      stagingPath,
+      noFollowFlags(constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL),
+      MARKER_MODE,
+    );
+    try {
+      try {
+        if (isPosix) fchmodSync(fd, MARKER_MODE);
+        writeFileSync(fd, CACHE_ROOT_MARKER_CONTENT, 'utf8');
+      } finally {
+        closeSync(fd);
+      }
+      // A concurrent creator that already published wins; its marker is
+      // validated below like any existing one.
+      if (!tryLstat(markerPath)) publishStagedMarker(stagingPath, markerPath);
+    } finally {
+      removeStagingFile(stagingPath);
     }
-    throw error;
   }
-
-  try {
-    if (isPosix) fchmodSync(fd, MARKER_MODE);
-    writeFileSync(fd, CACHE_ROOT_MARKER_CONTENT, 'utf8');
-  } finally {
-    closeSync(fd);
-  }
-  validateMarker(root);
+  validateMarkerAllowingConcurrentCreator(root);
 }
 
 function validateLegacyRoot(root: string): void {
   for (const name of readdirSync(root)) {
     if (name === CACHE_ROOT_MARKER_NAME) continue;
     const entryPath = join(root, name);
-    const stat = lstatSync(entryPath);
+    const staging = MARKER_STAGING_PATTERN.test(name);
+    // A concurrent creator renames or removes its staging file at any time.
+    const stat = staging ? tryLstat(entryPath) : lstatSync(entryPath);
+    if (!stat) continue;
     if (stat.isSymbolicLink()) {
       throw new Error(`Refusing to adopt unverified cache root at ${root}: ${name} is a symlink or junction`);
     }
@@ -308,6 +367,14 @@ function validateLegacyRoot(root: string): void {
     if (LEGACY_FINGERPRINT.test(name) || LEGACY_DIRECTORIES.has(name)) {
       if (!stat.isDirectory()) {
         throw new Error(`Refusing to adopt unverified cache root at ${root}: ${name} is not a legacy directory`);
+      }
+      continue;
+    }
+    if (staging) {
+      if (!stat.isFile() || stat.nlink !== 1) {
+        throw new Error(
+          `Refusing to adopt unverified cache root at ${root}: ${name} is not an owned single-link marker staging file`,
+        );
       }
       continue;
     }
@@ -407,7 +474,7 @@ function ensureResolvedCacheRoot(resolvedRoot: ResolvedCacheRoot, hooks: EnsureC
       const strictRoot = lstatSync(path);
       assertRootDirectory(path, strictRoot, true);
       assertSameIdentity(rootStat, strictRoot, path);
-      validateMarker(path);
+      validateMarkerAllowingConcurrentCreator(path);
       validateTrustedAncestors(trustedAncestors, strictRoot);
       return path;
     }
