@@ -26,11 +26,13 @@ function sitsAtEdge(caption: Box, region: Box): boolean {
  * Whether the captioned object is a table or a figure. The caption's own
  * word ("Table 2", "Fig. 3", "表1") decides first, since the region's kind
  * only says how it was detected — a ruled table can be found as vector art.
- * A region pdfvision could not call either (a form or annotation region
- * under a caption-like line) is not reported at all.
+ * A form or annotation region is never reported, whatever its caption
+ * says, and neither is a region nothing calls a table or figure.
  */
 function regionKind(caption: string, region: VisualRegion): MatchRegionKind | undefined {
-  const named = captionKind(caption);
+  if (region.kind === 'form' || region.kind === 'annotation') return undefined;
+  // captionKind wants a word boundary after the keyword; "Table1:" is still a caption.
+  const named = captionKind(caption.replace(/^(\s*(?:table|fig(?:ure)?\.?|plate))(?=\p{N})/iu, '$1 '));
   if (named === 'table') return 'table';
   if (named === 'figure' || named === 'plate') return 'figure';
   if (region.kind === 'table') return 'table';

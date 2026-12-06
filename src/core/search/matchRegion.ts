@@ -1,5 +1,6 @@
 import type { MatchRegionKind, PageResult } from '../../types/index.js';
-import { cropRegionForBox } from './boxes.js';
+import { padAndClamp } from '../visualRegions/geometry.js';
+import { cropRegionForBox, unionBoxes } from './boxes.js';
 import { captionedRegionForBox } from './captionedRegion.js';
 import type { Box } from './types.js';
 
@@ -26,7 +27,11 @@ export function matchRegionForBox(
 ): MatchRegion {
   const captioned = captionedRegionForBox(box, page.visualRegions);
   if (captioned) {
-    const { kind, ...region } = captioned;
+    const { kind, ...object } = captioned;
+    // The match box joins in for a hit whose bbox also spans a stacked label
+    // above the caption; the clamp covers a caption line that runs past the
+    // page edge, which the visual-region pass leaves unclamped.
+    const region = padAndClamp(unionBoxes([object, box]), page.width, page.height, 0);
     return { region, regionKind: kind };
   }
   return { region: cropRegionForBox(box, page) };

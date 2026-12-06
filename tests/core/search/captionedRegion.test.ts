@@ -86,13 +86,18 @@ describe('captionedRegionForBox', () => {
     });
   });
 
-  it('returns nothing for a region it cannot call a table or figure', () => {
-    const form = region({
-      ...TABLE_2,
-      kind: 'form',
-      associatedText: [{ ...CAPTION, text: 'Plan 2: BLEU scores' }],
+  it('reads a caption keyword set flush against its number', () => {
+    const ruledTable = region({ ...TABLE_2, kind: 'vector', associatedText: [{ ...CAPTION, text: 'Table1: BLEU' }] });
+    expect(captionedRegionForBox({ x: 200, y: 61, width: 20, height: 10 }, [ruledTable])).toMatchObject({
+      kind: 'table',
     });
-    expect(captionedRegionForBox({ x: 200, y: 61, width: 20, height: 10 }, [form])).toBeUndefined();
+  });
+
+  it('returns nothing for a form or annotation region, whatever its caption says', () => {
+    for (const kind of ['form', 'annotation'] as const) {
+      const notAnObject = region({ ...TABLE_2, kind });
+      expect(captionedRegionForBox({ x: 200, y: 61, width: 20, height: 10 }, [notAnObject])).toBeUndefined();
+    }
   });
 
   it('returns nothing when two regions share the caption holding the hit', () => {
@@ -109,6 +114,18 @@ describe('matchRegionForBox', () => {
       region: { x: 90, y: 60, width: 320, height: 170 },
       regionKind: 'table',
     });
+  });
+
+  it('keeps a match box that reaches above the caption inside the crop', () => {
+    const result = matchRegionForBox({ x: 200, y: 50, width: 20, height: 22 }, page);
+    expect(result.region).toEqual({ x: 90, y: 50, width: 320, height: 180 });
+  });
+
+  it('clamps a caption line that runs past the page edge', () => {
+    const wide = region({ ...TABLE_2, associatedText: [{ ...CAPTION, width: 600 }] });
+    const result = matchRegionForBox({ x: 200, y: 61, width: 20, height: 10 }, { ...page, visualRegions: [wide] });
+    expect(result.region.x + result.region.width).toBeLessThanOrEqual(612);
+    expect(result.regionKind).toBe('table');
   });
 
   it('keeps the line crop, with no kind, for a hit outside the caption', () => {

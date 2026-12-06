@@ -15,7 +15,7 @@ pdfvision は、まずテキストの根拠を探し、その一致領域だけ�
 pdfvision report.pdf --search "revenue" --matches-only --json
 ```
 
-With `--matches-only`, JSON and TOON emit compact hits in the top-level `matches[]` array without page bodies. Each hit includes its page, `queryIndex` linked to the top-level `queries` array, source, text, optional context, tight `bbox`, and crop-ready `region`. 表や図のキャプションに当たったヒットでは、`region` はキャプションが指す表・図（キャプションを含む）になり、`regionKind`（`table` または `figure`）が付きます。`bbox` は一致したテキストのままです。表の本文に当たったヒットを含め、それ以外のヒットは行やラインの region のままです。キャプションに対応づけた領域が表・図1つ分を超えていそうな場合も、キャプションの行の region のままになります。 Without `--matches-only`, full JSON and TOON keep hits in `pages[].matches[]` alongside the page payload; those full hits include `bbox`, but not `region`.
+With `--matches-only`, JSON and TOON emit compact hits in the top-level `matches[]` array without page bodies. Each hit includes its page, `queryIndex` linked to the top-level `queries` array, source, text, optional context, tight `bbox`, and crop-ready `region`. 表や図のキャプションに当たったヒットで、キャプションと表・図を対応づけられた場合は、`region` はキャプションが指す表・図（キャプションを含む）になり、`regionKind`（`table` または `figure`）が付きます。`bbox` は一致したテキストのままです。表の本文に当たったヒットを含め、それ以外のヒットは通常の region（行やライン。行を再構成できないページではパディングした一致ボックス）のままです。対応づけが確かでないキャプションのヒット（対応する領域がない、または領域が表・図1つ分を超えていそうな場合）も同じです。 Without `--matches-only`, full JSON and TOON keep hits in `pages[].matches[]` alongside the page payload; those full hits include `bbox`, but not `region`.
 
 Full Markdown output still shows a per-page `Search matches` table when `--search` is used. With `--matches-only`, Markdown becomes a compact flat report, while JSON, XML, or TOON remain the better choice when another tool needs to consume coordinates directly.
 

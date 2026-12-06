@@ -15,7 +15,7 @@ pdfvision 可以先找到文字證據，再只渲染匹配區域。這適合讓�
 pdfvision report.pdf --search "revenue" --matches-only --json
 ```
 
-With `--matches-only`, JSON and TOON emit compact hits in the top-level `matches[]` array without page bodies. Each hit includes its page, `queryIndex` linked to the top-level `queries` array, source, text, optional context, tight `bbox`, and crop-ready `region`. 對於落在表格或圖片標題（caption）中的命中，`region` 是該標題所指的表格或圖片（連同標題本身），並附帶 `regionKind`（`table` 或 `figure`）；`bbox` 仍緊貼相符的文字。其他命中（包括表格本文中的命中）保持其所在列或視覺行的 region；當與標題配對的區域可能超出這一個表格或圖片時，標題命中同樣保持標題行的 region。 Without `--matches-only`, full JSON and TOON keep hits in `pages[].matches[]` alongside the page payload; those full hits include `bbox`, but not `region`.
+With `--matches-only`, JSON and TOON emit compact hits in the top-level `matches[]` array without page bodies. Each hit includes its page, `queryIndex` linked to the top-level `queries` array, source, text, optional context, tight `bbox`, and crop-ready `region`. 對於落在表格或圖片標題（caption）中、且標題能與其物件可靠配對的命中，`region` 是該標題所指的表格或圖片（連同標題本身），並附帶 `regionKind`（`table` 或 `figure`）；`bbox` 仍緊貼相符的文字。其他命中（包括表格本文中的命中）保持通常的 region（所在列或視覺行；頁面沒有重建出行時為加了邊距的相符框）；配對不確定的標題命中（沒有配對區域，或配對區域可能超出這一個表格或圖片）同樣如此。 Without `--matches-only`, full JSON and TOON keep hits in `pages[].matches[]` alongside the page payload; those full hits include `bbox`, but not `region`.
 
 Full Markdown output still shows a per-page `Search matches` table when `--search` is used. With `--matches-only`, Markdown becomes a compact flat report, while JSON, XML, or TOON remain the better choice when another tool needs to consume coordinates directly.
 
