@@ -80,7 +80,6 @@
   "devDependencies": {
     "@biomejs/biome": "^2.6.9",
     "@expo-google-fonts/noto-sans-jp": "^0.4.4",
-    "@secretlint/secretlint-rule-preset-recommend": "^13.1.0",
     "@types/node": "^26.6.11",
     "@types/pdfkit": "^0.17.7",
     "@vitest/coverage-v8": "^5.1.2",
