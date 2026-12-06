@@ -40,7 +40,7 @@ const MAX_LEADING_GAP_EM = 0.4;
 const MAX_SCRIPT_CHARS = 10;
 const SAME_SCRIPT_BASELINE_EM = 0.12;
 
-type ScriptKind = 'sup' | 'sub';
+export type ScriptKind = 'sup' | 'sub';
 
 interface Script {
   kind: ScriptKind;
@@ -204,8 +204,8 @@ export function attachScripts(
 
 // An italic correction follows a letter or digit; after a bracket, a sign
 // or an operator a sliver of space is spacing, and the raised run may be
-// the numerator of a fraction (inline, or in an exponent: `−` ` ` `n` over
-// `2`), which the layout's math pass reads.
+// the numerator of an inline fraction, which the layout's math pass reads
+// (a fraction in an exponent arrives joined, from `scriptFractions.ts`).
 function italicGap(base: Base | undefined): boolean {
   if (!base) return false;
   const last = base.groups.at(-1);
@@ -301,7 +301,7 @@ function tail(group: Group): UprightGeometry {
 }
 
 /** Whether `script` is set as a superscript or subscript of `base`, by size and baseline. */
-function shiftKind(base: UprightGeometry, script: UprightGeometry): ScriptKind | undefined {
+export function shiftKind(base: UprightGeometry, script: UprightGeometry): ScriptKind | undefined {
   const { fontSize } = base;
   const ratio = script.fontSize / fontSize;
   if (ratio < MIN_SIZE_RATIO || ratio > MAX_SIZE_RATIO) return undefined;

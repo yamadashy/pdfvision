@@ -35,6 +35,7 @@ import { buildLinks, isLinkAnnotation } from '../links/index.js';
 import { nonPrintableStats } from '../quality/nonPrintable.js';
 import { isRasterBackedTextLayer } from '../quality/rasterBackedTextLayer.js';
 import { collectFontTextHints, type FontNameInfo } from '../text/fontTextHints.js';
+import { textRulesFromBoxes } from '../text/scriptFractions.js';
 import type { PageData, PageFlags } from './pageData.js';
 import { buildPageGlyphText } from './pageGlyphText.js';
 import { extractPageText } from './pageText.js';
@@ -94,6 +95,32 @@ export async function extractPageData(
 
   const opList = operatorListInFrame(rawOpList, ops.transform, frame);
   const resolveFont = cachedFontGeometry(page.commonObjs);
+  const vectorCount = countVectorPaintOps(
+    opList.fnArray,
+    opList.argsArray as unknown[][],
+    ops,
+    width,
+    height,
+    xMin,
+    yMin,
+  );
+  const colouredVectorFills: VectorBox[] = [];
+  const vectorShapes = emptyShapeSet();
+  const allVectorBoxes =
+    vectorCount > 0
+      ? buildVectorBoxes(
+          opList.fnArray,
+          opList.argsArray as unknown[][],
+          ops,
+          width,
+          height,
+          xMin,
+          yMin,
+          colouredVectorFills,
+          vectorShapes,
+        )
+      : [];
+  const maskRules = buildSolidMaskRules(opList.fnArray, opList.argsArray as unknown[][], ops, height, xMin, yMin);
   const {
     text,
     rawText: preservedRaw,
@@ -110,6 +137,7 @@ export async function extractPageData(
     viewMinY: yMin,
     fontHints,
     lineGlyphs: createLineGlyphLookup(opList.fnArray, opList.argsArray as unknown[], opaqueFillTextOps, resolveFont),
+    textRules: textRulesFromBoxes([...allVectorBoxes, ...maskRules], height, xMin, yMin),
   });
 
   // Always expand image-bbox per instance — counting ops would under-
@@ -136,31 +164,6 @@ export async function extractPageData(
   const allBoxes = buildImageBoxes(opList.fnArray, opList.argsArray as unknown[][], ops, height, xMin, yMin);
   const imageCount = allBoxes.length;
   const imageBoxes = flags.imageBoxes ? allBoxes : undefined;
-  const vectorCount = countVectorPaintOps(
-    opList.fnArray,
-    opList.argsArray as unknown[][],
-    ops,
-    width,
-    height,
-    xMin,
-    yMin,
-  );
-  const colouredVectorFills: VectorBox[] = [];
-  const vectorShapes = emptyShapeSet();
-  const allVectorBoxes =
-    vectorCount > 0
-      ? buildVectorBoxes(
-          opList.fnArray,
-          opList.argsArray as unknown[][],
-          ops,
-          width,
-          height,
-          xMin,
-          yMin,
-          colouredVectorFills,
-          vectorShapes,
-        )
-      : [];
   const vectorBoxes = flags.vectorBoxes ? allVectorBoxes : undefined;
   const chartMarks = findChartMarks(vectorShapes);
   const vectorFigures = vectorFigureEvidence(chartMarks, findOutlinedText(vectorShapes, spans, { width, height }));
@@ -180,7 +183,7 @@ export async function extractPageData(
           {
             vectorBoxes: allVectorBoxes,
             imageBoxes: allBoxes,
-            maskRules: buildSolidMaskRules(opList.fnArray, opList.argsArray as unknown[][], ops, height, xMin, yMin),
+            maskRules,
             vectorShapes,
             chartMarks,
             textColours,
