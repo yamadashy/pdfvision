@@ -87,6 +87,14 @@ export function detectVectorChartLabels(
       .sort((a, b) => a.width * a.height - b.width * b.height)[0];
     if (holder) report(holder, { kind: chart.kind, mark: chart }, true);
   }
+  // Bars in legend colours are a chart for certain too, where their values were not all paired.
+  for (const bars of figures?.colourBars ?? []) {
+    if (read.some((chart) => isComplete(chart) && overlaps(chart, bars))) continue;
+    const holder = figuresOnly
+      .filter((region) => holds(region, bars))
+      .sort((a, b) => a.width * a.height - b.width * b.height)[0];
+    if (holder) report(holder, { kind: 'bar', mark: bars }, true);
+  }
   for (const pass of passes) {
     for (const region of pass.regions) {
       const chart = chartKind(region, figures, pass.kinds);

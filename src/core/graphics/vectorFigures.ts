@@ -19,15 +19,25 @@ export interface VectorFigureEvidence {
   pies: Box[];
   /** Regions of text drawn as glyph outlines. */
   outlinedText: OutlinedTextRegion[];
+  /** Boxes of bar groups painted in legend colours. */
+  colourBars?: Box[];
 }
 
 export function vectorFigureEvidence(
   marks: ChartMarks,
   outlinedText: OutlinedTextRegion[],
+  colourBars: Box[] = [],
 ): VectorFigureEvidence | undefined {
-  if (marks.lines.length === 0 && marks.pies.length === 0 && outlinedText.length === 0) return undefined;
+  if (marks.lines.length === 0 && marks.pies.length === 0 && outlinedText.length === 0 && colourBars.length === 0) {
+    return undefined;
+  }
   const box = ({ x, y, width, height }: Box): Box => ({ x, y, width, height });
-  return { seriesLines: marks.lines.map(box), pies: marks.pies.map(box), outlinedText };
+  return {
+    seriesLines: marks.lines.map(box),
+    pies: marks.pies.map(box),
+    outlinedText,
+    ...(colourBars.length > 0 && { colourBars: colourBars.map(box) }),
+  };
 }
 
 export function scaleVectorFigureEvidence(evidence: VectorFigureEvidence, factor: number): VectorFigureEvidence {
@@ -42,5 +52,6 @@ export function scaleVectorFigureEvidence(evidence: VectorFigureEvidence, factor
     seriesLines: evidence.seriesLines.map(scale),
     pies: evidence.pies.map(scale),
     outlinedText: evidence.outlinedText.map(scale),
+    ...(evidence.colourBars && { colourBars: evidence.colourBars.map(scale) }),
   };
 }

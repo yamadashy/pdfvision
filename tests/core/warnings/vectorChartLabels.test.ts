@@ -207,4 +207,42 @@ describe('vector_chart_labels', () => {
       .map((w) => w.message.match(/--render-region (\S+)\)/u)?.[1]);
     expect(beside).toContain('238,300,190,250');
   });
+
+  it('names the panel of bars painted in legend colours whose values were not paired', () => {
+    // A column chart in its own frame whose legend names two colours alike: no bar a bounding box tells, none read.
+    const labels = [
+      label('Reach', 60, 310, 22),
+      label('Podcasts', 100, 310, 30),
+      label('18-29', 70, 520, 20),
+      label('30-44', 120, 520, 20),
+      label('61%', 72, 400, 14),
+      label('54%', 122, 410, 14),
+      label('27%', 72, 470, 14),
+      label('22%', 122, 476, 14),
+    ];
+    const frame = { x: 40, y: 300, width: 190, height: 240 };
+    const colourBars = [{ x: 66, y: 396, width: 90, height: 116 }];
+    const warned = (charts?: NonNullable<ReturnType<typeof page>['layout']>['charts']) => {
+      const result = page(labels);
+      result.layout = { blocks: labels, ...(charts && { charts }) };
+      return detectPageWarnings(result, {
+        vectorBoxes: [frame],
+        vectorFigures: { seriesLines: [], pies: [], outlinedText: [], colourBars },
+      })
+        .filter((w) => w.code === 'vector_chart_labels')
+        .map((w) => w.message.match(/--render-region (\S+)\)/u)?.[1]);
+    };
+    expect(warned()).toEqual(['40,300,190,240']);
+    // Read whole by colour, the same bars need no render.
+    const values = ['61%', '54%', '27%', '22%'].map((value, i) => ({
+      value,
+      series: i < 2 ? 'Reach' : 'News',
+      category: i % 2 === 0 ? '18-29' : '30-44',
+      x: 72 + (i % 2) * 50,
+      y: 400,
+      width: 14,
+      height: 8,
+    }));
+    expect(warned([{ kind: 'bar', x: 66, y: 396, width: 90, height: 116, values }])).toEqual([]);
+  });
 });
