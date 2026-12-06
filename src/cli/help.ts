@@ -32,10 +32,12 @@ Common flows
                                         long or unfamiliar PDF.
   pdfvision doc.pdf --search "term" --matches-only
                                         Locate a term without reading the whole body; each match
-                                        reports its page, bbox, and a crop-ready region.
+                                        reports its page, bbox, and a crop-ready region, plus the
+                                        table or figure a caption hit names.
   pdfvision doc.pdf -p <page> -r --render-region <x,y,w,h>
-                                        Crop that region as image evidence (a match's region, or
-                                        a layout block's bbox when there is no term to search).
+                                        Crop that region as image evidence (a match's region or
+                                        captioned region, or a layout block's bbox when there is
+                                        no term to search).
   pdfvision doc.pdf -p <pages> --ocr    Re-read scanned pages (quality: empty_but_visual_content).
 
 Options

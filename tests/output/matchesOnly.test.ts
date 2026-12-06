@@ -301,6 +301,58 @@ describe('formatMatchesOnly', () => {
     ]);
   });
 
+  it('reports the captioned region a caption hit names, in every format', () => {
+    const result = makeResult([
+      makePage({
+        page: 8,
+        matches: [
+          match({ page: 8, bbox: { x: 275.2, y: 68.79, width: 16.34, height: 9.96 } }),
+          match({ page: 8, bbox: { x: 446.8, y: 339.87, width: 16.33, height: 9.96 } }),
+        ],
+        visualRegions: [
+          {
+            kind: 'table',
+            x: 99.69,
+            y: 60.79,
+            width: 412.31,
+            height: 185.35,
+            areaRatio: 0.158,
+            sourceCount: 1,
+            sources: [{ type: 'layoutTable', index: 0 }],
+            reason: 'layout table hint',
+            associatedText: [
+              { text: 'Table 2: BLEU', relation: 'caption', x: 107.69, y: 68.79, width: 396.31, height: 20.87 },
+            ],
+          },
+        ],
+      }),
+    ]);
+    const json = JSON.parse(formatMatchesOnly(result, 'json', ['BLEU']));
+    expect(json.matches[0].captionedRegion).toEqual({
+      kind: 'table',
+      x: 99.69,
+      y: 60.79,
+      width: 412.31,
+      height: 185.35,
+    });
+    expect(json.matches[1]).not.toHaveProperty('captionedRegion');
+    expect(decode(formatMatchesOnly(result, 'toon', ['BLEU']))).toEqual(json);
+
+    const markdown = formatMatchesOnly(result, 'markdown', ['BLEU']);
+    expect(markdown).toContain('| Page | Query | Source | Text | Context | BBox | Region | Captioned region |');
+    expect(markdown).toContain('| table 99.69,60.79,412.31,185.35 |');
+
+    const xml = formatMatchesOnly(result, 'xml', ['BLEU']);
+    expect(xml).toContain(
+      'captionedRegionKind="table" captionedRegionX="99.69" captionedRegionY="60.79" captionedRegionWidth="412.31" captionedRegionHeight="185.35"',
+    );
+  });
+
+  it('markdown: omits the captioned-region column when no hit has one', () => {
+    const markdown = formatMatchesOnly(THREE_HITS, 'markdown', ['BLEU']);
+    expect(markdown).not.toContain('Captioned region');
+  });
+
   it('puts the matches before the diagnostics in every format', () => {
     const result = makeResult([
       makePage({

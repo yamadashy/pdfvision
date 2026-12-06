@@ -1,6 +1,14 @@
 import { cropRegionForBox } from '../core/search/boxes.js';
+import { type CaptionedRegion, captionedRegionForBox } from '../core/search/captionedRegion.js';
 import { type UnreadableSourceReport, unreadableSourceReport } from '../core/warnings/unreadableSource.js';
-import type { DocumentResult, OutputFormat, PageQuality, PageWarning, SearchMatch } from '../types/index.js';
+import type {
+  DocumentResult,
+  OutputFormat,
+  PageQuality,
+  PageResult,
+  PageWarning,
+  SearchMatch,
+} from '../types/index.js';
 import { escapeInline, escapeTableCell, formatBox } from './markdown/helpers.js';
 import { encodeJsonModelAsToon } from './toon.js';
 import { escapeAttr, escapeText } from './xml/helpers.js';
@@ -23,7 +31,8 @@ import { escapeAttr, escapeText } from './xml/helpers.js';
  * report metadata and match fields in their native representations:
  *   { file, totalPages, queries, totalMatches, pageUserUnits?:
  *     [{ page, userUnit }], matches: [{ page, queryIndex, source, text,
- *     context?, bbox: {x,y,width,height}, region: {x,y,width,height} }],
+ *     context?, bbox: {x,y,width,height}, region: {x,y,width,height},
+ *     captionedRegion?: {kind,x,y,width,height} }],
  *     pageDiagnostics?: [{ page, quality, warnings? }],
  *     unreadableSource?: { pages, notes } }
  * Matches come first in every format so the crop-ready regions are what an
@@ -55,6 +64,12 @@ interface FlatMatch {
    * this is the box the evidence chain is meant to use.
    */
   region: SearchMatch['bbox'];
+  /**
+   * The table or figure whose caption the hit sits in, joined with that
+   * caption. Omitted when the hit is in no paired caption, or in a caption
+   * paired with more than one region.
+   */
+  captionedRegion?: CaptionedRegion;
 }
 
 interface MatchesOnlyModel {
@@ -82,6 +97,11 @@ function needsDiagnostics(quality: PageQuality, warnings: PageWarning[] | undefi
   );
 }
 
+function captionedField(bbox: SearchMatch['bbox'], regions: PageResult['visualRegions']) {
+  const captioned = captionedRegionForBox(bbox, regions);
+  return captioned ? { captionedRegion: captioned } : {};
+}
+
 function buildModel(result: DocumentResult, queries: string[]): MatchesOnlyModel {
   const matches: FlatMatch[] = [];
   for (const page of result.pages) {
@@ -98,6 +118,7 @@ function buildModel(result: DocumentResult, queries: string[]): MatchesOnlyModel
         ...(m.context !== undefined && { context: m.context }),
         bbox: m.bbox,
         region: cropRegionForBox(m.bbox, page),
+        ...captionedField(m.bbox, page.visualRegions),
       });
     }
   }
@@ -138,6 +159,7 @@ function serializableEntry(m: FlatMatch) {
     ...(m.context !== undefined && { context: m.context }),
     bbox: m.bbox,
     region: m.region,
+    ...(m.captionedRegion !== undefined && { captionedRegion: m.captionedRegion }),
   };
 }
 
@@ -266,11 +288,19 @@ function formatMarkdown(model: MatchesOnlyModel): string {
   }
   if (model.totalMatches > 0) {
     lines.push('');
-    lines.push('| Page | Query | Source | Text | Context | BBox | Region |');
-    lines.push('| ---: | --- | --- | --- | --- | --- | --- |');
+    // The Captioned region column appears only when some hit has one, so a search
+    // that touches no caption keeps the narrower table.
+    const hasCaptioned = model.matches.some((m) => m.captionedRegion !== undefined);
+    lines.push(
+      `| Page | Query | Source | Text | Context | BBox | Region |${hasCaptioned ? ' Captioned region |' : ''}`,
+    );
+    lines.push(`| ---: | --- | --- | --- | --- | --- | --- |${hasCaptioned ? ' --- |' : ''}`);
     for (const m of model.matches) {
+      const captioned = hasCaptioned
+        ? ` ${m.captionedRegion ? `${m.captionedRegion.kind} ${formatBox(m.captionedRegion)}` : ''} |`
+        : '';
       lines.push(
-        `| ${m.page} | ${escapeTableCell(m.query)} | ${m.source} | ${escapeTableCell(m.text)} | ${escapeTableCell(m.context ?? '')} | ${formatBox(m.bbox)} | ${formatBox(m.region)} |`,
+        `| ${m.page} | ${escapeTableCell(m.query)} | ${m.source} | ${escapeTableCell(m.text)} | ${escapeTableCell(m.context ?? '')} | ${formatBox(m.bbox)} | ${formatBox(m.region)} |${captioned}`,
       );
     }
   }
@@ -360,6 +390,16 @@ function formatXml(model: MatchesOnlyModel): string {
       `regionWidth="${m.region.width}"`,
       `regionHeight="${m.region.height}"`,
     ];
+    if (m.captionedRegion) {
+      const c = m.captionedRegion;
+      attrs.push(
+        `captionedRegionKind="${c.kind}"`,
+        `captionedRegionX="${c.x}"`,
+        `captionedRegionY="${c.y}"`,
+        `captionedRegionWidth="${c.width}"`,
+        `captionedRegionHeight="${c.height}"`,
+      );
+    }
     out.push(`<match ${attrs.join(' ')}>`);
     out.push(`<text>${escapeText(m.text)}</text>`);
     if (m.context !== undefined) out.push(`<context>${escapeText(m.context)}</context>`);
