@@ -238,7 +238,7 @@ function appendMarkdownDiagnostics(lines: string[], model: MatchesOnlyModel): vo
   if (collapsed.length > 0) {
     lines.push('');
     lines.push(
-      '_Codes only for pages without a match: `pdfvision docs warnings <code>` explains one; `-p <page>` prints them in full._',
+      '_Codes only for pages without a match: `pdfvision docs warnings <code>` explains one; this command with `-f json` prints them in full._',
     );
   }
 }
