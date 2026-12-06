@@ -87,11 +87,12 @@ export async function extractPageData(
   // commonObjs and carries the glyph facts text content drops (symbol-font
   // codes, character spacing), which correct the text before it is joined.
   const rawOpList = await page.getOperatorList();
+  const fontNames = cachedFontNames(page.commonObjs);
   const fontHints = collectFontTextHints(
     rawOpList.fnArray,
     rawOpList.argsArray as unknown[],
     opaqueFillTextOps,
-    cachedFontNames(page.commonObjs),
+    fontNames,
   );
 
   const opList = operatorListInFrame(rawOpList, ops.transform, frame);
@@ -129,6 +130,7 @@ export async function extractPageData(
     textArea,
     spans,
     monospaceFonts,
+    boldFonts,
     searchSpans,
   } = extractPageText({
     content,
@@ -137,6 +139,7 @@ export async function extractPageData(
     viewMinX: xMin,
     viewMinY: yMin,
     fontHints,
+    fontNames,
     lineGlyphs: createLineGlyphLookup(opList.fnArray, opList.argsArray as unknown[], opaqueFillTextOps, resolveFont),
     textRules: textRulesFromBoxes([...allVectorBoxes, ...maskRules], height, xMin, yMin),
   });
@@ -190,6 +193,7 @@ export async function extractPageData(
             textColours,
           },
           monospaceFonts,
+          boldFonts,
         )
       : undefined;
   const layout = flags.layout ? internalLayout : undefined;

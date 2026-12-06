@@ -1,4 +1,5 @@
 import type { LayoutBlock, LayoutLine, PageLayout, TextSpan } from '../../types/index.js';
+import { markBoldCells } from './boldCells.js';
 import { findPanels, splitTablesAtChartPanels } from './chartPanels.js';
 import { dropLegendRows, readChartValues } from './chartValues.js';
 import { choiceMarks } from './choiceMarks.js';
@@ -57,9 +58,11 @@ export function buildLayout(
   pageHeight = 0,
   graphics?: LayoutGraphics,
   monospaceFonts?: ReadonlySet<string>,
+  boldFonts?: ReadonlySet<string>,
 ): PageLayout {
   const turned = findTurnedRegions(spans, pageWidth, pageHeight);
-  if (!turned) return buildUprightLayout(spans, pageWidth, pageHeight, graphics, monospaceFonts);
+  if (!turned)
+    return markBoldCells(buildUprightLayout(spans, pageWidth, pageHeight, graphics, monospaceFonts), spans, boldFonts);
   let layout = buildUprightLayout(turned.upright, pageWidth, pageHeight, graphics, monospaceFonts);
   for (const region of turned.regions) {
     const read = readTurnedRegion(region, pageWidth, pageHeight, graphics, (local, width, height, localGraphics) =>
@@ -67,7 +70,7 @@ export function buildLayout(
     );
     layout = withTurnedRegion(layout, region, read);
   }
-  return layout;
+  return markBoldCells(layout, spans, boldFonts);
 }
 
 /**

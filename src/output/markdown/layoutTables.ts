@@ -13,14 +13,15 @@ export function appendLayoutTables(lines: string[], tables: LayoutTables): void 
     const columnCount = tableColumnCount(table);
     lines.push('');
     const rotation = table.rotation !== undefined ? `, rotation ${table.rotation}°` : '';
+    const bold = table.rows.some((row) => row.cells.some((cell) => cell.bold)) ? ', **bold** = set in bold' : '';
     lines.push(
-      `#### Table ${index + 1} (${table.rowCount} rows × ${columnCount} columns, bbox ${formatBox(table)}${rotation})`,
+      `#### Table ${index + 1} (${table.rowCount} rows × ${columnCount} columns, bbox ${formatBox(table)}${rotation}${bold})`,
     );
     lines.push('');
     lines.push(`| ${Array.from({ length: columnCount }, (_, columnIndex) => `C${columnIndex + 1}`).join(' | ')} |`);
     lines.push(`| ${Array.from({ length: columnCount }, () => '---').join(' | ')} |`);
     for (const row of table.rows) {
-      lines.push(`| ${rowSlots(row, columnCount).map(escapeTableCell).join(' | ')} |`);
+      lines.push(`| ${rowSlots(row, columnCount).join(' | ')} |`);
     }
   }
 }
@@ -30,13 +31,14 @@ export function appendLayoutTables(lines: string[], tables: LayoutTables): void 
  * empty instead of pulling the next value left; a spanning cell sits in the
  * first column it covers. Cells that share a column (a header and its
  * footnote marker) are joined. Rows without column data fall back to
- * left-to-right order.
+ * left-to-right order. A cell set in bold is wrapped in `**`.
  */
 function rowSlots(row: LayoutTableRow, columnCount: number): string[] {
   const slots = Array.from({ length: columnCount }, () => '');
   for (const [index, cell] of row.cells.entries()) {
     const column = Math.min(cell.column ?? index, columnCount - 1);
-    slots[column] = slots[column] ? `${slots[column]} ${cell.text}` : cell.text;
+    const text = cell.bold ? `**${escapeTableCell(cell.text).replaceAll('*', '\\*')}**` : escapeTableCell(cell.text);
+    slots[column] = slots[column] ? `${slots[column]} ${text}` : text;
   }
   return slots;
 }

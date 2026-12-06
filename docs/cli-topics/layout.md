@@ -64,6 +64,7 @@ interface LayoutTableCell {
   column?: number;           // 0-based column; gaps between consecutive values are empty columns
   columnSpan?: number;       // columns covered from `column`; omitted when 1
   rowSpan?: number;          // ruled tables: rows one merged cell covers, set on each repeated copy; omitted when 1
+  bold?: true;               // bold font name, page has a bold legend, table sets one cell kind both ways (Markdown **…**); all-bold rows unmarked
 }
 ```
 

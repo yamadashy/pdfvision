@@ -123,6 +123,7 @@ function appendLayoutTables(out: string[], page: PageResult): void {
         if (cell.column !== undefined) cellAttrs.push(`column="${cell.column}"`);
         if (cell.columnSpan !== undefined) cellAttrs.push(`columnSpan="${cell.columnSpan}"`);
         if (cell.rowSpan !== undefined) cellAttrs.push(`rowSpan="${cell.rowSpan}"`);
+        if (cell.bold) cellAttrs.push('bold="true"');
         out.push(`<cell ${cellAttrs.join(' ')}>${escapeText(cell.text)}</cell>`);
       }
       out.push('</row>');
