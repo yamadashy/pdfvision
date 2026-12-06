@@ -51,12 +51,14 @@ _SATURDAY, SUNDAY & HOLIDAYS_
 4. Which weekday trips run on school days only? — 1405 (7:05) and 1413 (3:25 pm)
 5. When is the last weekend bus to Northgate Library, and does it continue to the terminal? — 6:48 pm; no, trip 1513 ends at Northgate Library
 
-**Current reading (ok, #276):** two layout tables, one per grid, each with its trip-number header
+**Current reading (ok, #276, #323):** two layout tables, one per grid, each with its trip-number header
 row (`| Trip | 1401 | 1403 | … |`) and every time in its trip's column: a gap wider than a word
 space between two clock times is a column boundary, the dot leader stays with its stop name, and
 the two grids are told apart because their tinted row bands stop at the gutter between them. A
 trip that does not serve a stop leaves its cell empty (`| Harbour Station … | 6:05 | 6:35 | 7:05§ | 7:20 |  | 12:05 |`),
 so every question is answered by reading the right table across a row or down a column.
-- Bold is lost, so the p.m. legend (`Times in bold are p.m.`) cannot be applied: `5:35` and `6:15`
-  read the same as the a.m. times (question 5's “pm” comes only from the order of the trips).
+Because the page has a bold legend (`Times in bold are p.m.`) and each grid sets its times both
+ways, the bold times are marked in the layout tables (`**5:35**`, `**6:48**`; `bold: true` on the
+cell in JSON), so question 5's “pm” is read from the output; the bold trip-number header row is
+not marked.
 - The body still gives every trip number first, then each grid stop by stop.

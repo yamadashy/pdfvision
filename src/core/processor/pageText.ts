@@ -16,7 +16,8 @@ import {
   type VerticalRubyAssociation,
 } from '../layout/verticalText.js';
 import { type JoinItem, joinPageText, type VerticalJoinRun } from '../text/cjkJoin.js';
-import type { PageFontTextHints } from '../text/fontTextHints.js';
+import type { FontNameResolver, PageFontTextHints } from '../text/fontTextHints.js';
+import { isBoldFontName } from '../text/fontWeight.js';
 import { textMatrixFontSize, textRunGeometryFromTransform } from '../text/geometry.js';
 import { isLikelyPrepressProductionText } from '../text/prepress.js';
 import type { TextRule } from '../text/scriptFractions.js';
@@ -52,6 +53,8 @@ interface ExtractPageTextInput {
   lineGlyphs?: LineGlyphLookup;
   /** Thin horizontal rules in PDF user space: the bars of fractions set in scripts. */
   textRules?: readonly TextRule[];
+  /** Base font names of the page's loaded fonts, for telling bold faces apart. */
+  fontNames?: FontNameResolver;
 }
 
 interface RubyTextAttachment {
@@ -68,6 +71,7 @@ interface PageTextIntakeResult {
   textArea: number;
   spans: TextSpan[];
   monospaceFonts: ReadonlySet<string>;
+  boldFonts: ReadonlySet<string>;
   verticalJoinSpans: TextSpan[];
   verticalJoinSpanIndices: ReadonlyMap<TextSpan, number>;
 }
@@ -86,6 +90,8 @@ export interface ExtractedPageText {
   spans: TextSpan[];
   /** Span `fontName` aliases whose font pdf.js reports as fixed-pitch. */
   monospaceFonts: ReadonlySet<string>;
+  /** Span `fontName` aliases whose base font name says bold (or heavier). */
+  boldFonts: ReadonlySet<string>;
   searchSpans?: TextSpan[];
 }
 
@@ -98,6 +104,7 @@ export function extractPageText({
   fontHints,
   lineGlyphs,
   textRules,
+  fontNames,
 }: ExtractPageTextInput): ExtractedPageText {
   const wantSpans =
     flags.geometry ||
@@ -109,13 +116,14 @@ export function extractPageText({
     flags.needSpansForWarnings ||
     flags.needFormFieldsForSearch;
 
-  const { joinItems, textArea, spans, monospaceFonts, verticalJoinSpans, verticalJoinSpanIndices } =
+  const { joinItems, textArea, spans, monospaceFonts, boldFonts, verticalJoinSpans, verticalJoinSpanIndices } =
     collectPageTextItems({
       content: { items: prepareTextItems(content.items, fontHints, lineGlyphs, textRules), styles: content.styles },
       flags,
       pageHeight,
       viewMinX,
       viewMinY,
+      fontNames,
       wantSpans,
     });
   const rawText = composeRawPageText({
@@ -134,6 +142,7 @@ export function extractPageText({
     textArea,
     spans,
     monospaceFonts,
+    boldFonts,
     ...(flags.needSpansForSearch && {
       searchSpans: spans,
     }),
@@ -146,6 +155,7 @@ function collectPageTextItems({
   pageHeight,
   viewMinX,
   viewMinY,
+  fontNames,
   wantSpans,
 }: PageTextIntakeInput): PageTextIntakeResult {
   // Collect typed items for the CJK-aware page-text joiner. We can't
@@ -256,11 +266,13 @@ function collectPageTextItems({
   }
 
   const monospaceFonts = new Set<string>();
+  const boldFonts = new Set<string>();
   for (const [rawFontName, alias] of pageFontAliases) {
     const style = content.styles?.[rawFontName];
     if (style && typeof style === 'object' && (style as { fontFamily?: unknown }).fontFamily === 'monospace') {
       monospaceFonts.add(alias);
     }
+    if (isBoldFontName(fontNames?.(rawFontName)?.name)) boldFonts.add(alias);
   }
 
   return {
@@ -268,6 +280,7 @@ function collectPageTextItems({
     textArea,
     spans,
     monospaceFonts,
+    boldFonts,
     verticalJoinSpans,
     verticalJoinSpanIndices,
   };

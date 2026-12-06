@@ -339,4 +339,11 @@ export interface LayoutTableCell {
    * the repeats are one cell. Omitted when 1.
    */
   rowSpan?: number;
+  /**
+   * True when the cell is set in a bold font and the page carries a legend
+   * that gives bold a meaning (`Times in bold are p.m.`). Only on a table
+   * that sets cells of one kind both ways; rows set wholly in bold are
+   * headings or totals and stay unmarked.
+   */
+  bold?: true;
 }
