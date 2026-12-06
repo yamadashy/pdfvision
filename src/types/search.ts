@@ -1,4 +1,10 @@
 /**
+ * What a search match's crop-ready `region` stands for when it is not the
+ * hit's own row or line: the captioned table or figure a caption hit names.
+ */
+export type MatchRegionKind = 'table' | 'figure';
+
+/**
  * One occurrence of a {@link ProcessDocumentOptions.search} query on a
  * page. Emitted per match, not per page — so the same query found
  * three times on page 5 yields three SearchMatch entries with `page: 5`.

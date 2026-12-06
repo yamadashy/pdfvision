@@ -301,7 +301,7 @@ describe('formatMatchesOnly', () => {
     ]);
   });
 
-  it('reports the captioned region a caption hit names, in every format', () => {
+  it("makes a caption hit's region the captioned table, in every format", () => {
     const result = makeResult([
       makePage({
         page: 8,
@@ -328,29 +328,27 @@ describe('formatMatchesOnly', () => {
       }),
     ]);
     const json = JSON.parse(formatMatchesOnly(result, 'json', ['BLEU']));
-    expect(json.matches[0].captionedRegion).toEqual({
-      kind: 'table',
-      x: 99.69,
-      y: 60.79,
-      width: 412.31,
-      height: 185.35,
-    });
-    expect(json.matches[1]).not.toHaveProperty('captionedRegion');
+    expect(json.matches[0].region).toEqual({ x: 99.69, y: 60.79, width: 412.31, height: 185.35 });
+    expect(json.matches[0].regionKind).toBe('table');
+    expect(json.matches[0].bbox).toEqual({ x: 275.2, y: 68.79, width: 16.34, height: 9.96 });
+    expect(json.matches[0]).not.toHaveProperty('captionedRegion');
+    expect(json.matches[1]).not.toHaveProperty('regionKind');
     expect(decode(formatMatchesOnly(result, 'toon', ['BLEU']))).toEqual(json);
 
     const markdown = formatMatchesOnly(result, 'markdown', ['BLEU']);
-    expect(markdown).toContain('| Page | Query | Source | Text | Context | BBox | Region | Captioned region |');
-    expect(markdown).toContain('| table 99.69,60.79,412.31,185.35 |');
+    expect(markdown).toContain('| Page | Query | Source | Text | Context | BBox | Region |\n');
+    expect(markdown).toContain('| native (region: table) |');
+    expect(markdown).toContain('| 99.69,60.79,412.31,185.35 |');
 
     const xml = formatMatchesOnly(result, 'xml', ['BLEU']);
     expect(xml).toContain(
-      'captionedRegionKind="table" captionedRegionX="99.69" captionedRegionY="60.79" captionedRegionWidth="412.31" captionedRegionHeight="185.35"',
+      'regionX="99.69" regionY="60.79" regionWidth="412.31" regionHeight="185.35" regionKind="table"',
     );
   });
 
-  it('markdown: omits the captioned-region column when no hit has one', () => {
+  it('markdown: leaves the source plain when no hit has a captioned region', () => {
     const markdown = formatMatchesOnly(THREE_HITS, 'markdown', ['BLEU']);
-    expect(markdown).not.toContain('Captioned region');
+    expect(markdown).not.toContain('(region:');
   });
 
   it('puts the matches before the diagnostics in every format', () => {

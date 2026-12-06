@@ -1,8 +1,9 @@
-import PDFDocument from 'pdfkit';
 import { describe, expect, it } from 'vitest';
 import { processFile } from '../../../src/core/processor.js';
 import { captionedRegionForBox } from '../../../src/core/search/captionedRegion.js';
+import { matchRegionForBox } from '../../../src/core/search/matchRegion.js';
 import type { VisualRegion } from '../../../src/types/index.js';
+import { buildCaptionedTablePdf } from '../../helpers/captionedTablePdf.js';
 
 function region(overrides: Partial<VisualRegion> & Pick<VisualRegion, 'x' | 'y' | 'width' | 'height'>): VisualRegion {
   return { kind: 'table', areaRatio: 0.1, sourceCount: 1, sources: [], reason: 'test', ...overrides };
@@ -70,12 +71,33 @@ describe('captionedRegionForBox', () => {
       associatedText: [{ ...CAPTION, text: 'Figure 1: architecture', y: 280 }],
     });
     expect(captionedRegionForBox({ x: 200, y: 281, width: 20, height: 10 }, [figure])).toEqual({
-      kind: 'raster',
+      kind: 'figure',
       x: 90,
       y: 100,
       width: 320,
       height: 200,
     });
+  });
+
+  it("names the kind from the caption's own word before the region's detection kind", () => {
+    const ruledTable = region({ ...TABLE_2, kind: 'vector' });
+    expect(captionedRegionForBox({ x: 200, y: 61, width: 20, height: 10 }, [ruledTable])).toMatchObject({
+      kind: 'table',
+    });
+  });
+
+  it('reads a caption keyword set flush against its number', () => {
+    const ruledTable = region({ ...TABLE_2, kind: 'vector', associatedText: [{ ...CAPTION, text: 'Table1: BLEU' }] });
+    expect(captionedRegionForBox({ x: 200, y: 61, width: 20, height: 10 }, [ruledTable])).toMatchObject({
+      kind: 'table',
+    });
+  });
+
+  it('returns nothing for a form or annotation region, whatever its caption says', () => {
+    for (const kind of ['form', 'annotation'] as const) {
+      const notAnObject = region({ ...TABLE_2, kind });
+      expect(captionedRegionForBox({ x: 200, y: 61, width: 20, height: 10 }, [notAnObject])).toBeUndefined();
+    }
   });
 
   it('returns nothing when two regions share the caption holding the hit', () => {
@@ -84,71 +106,87 @@ describe('captionedRegionForBox', () => {
   });
 });
 
-async function buildCaptionedTablePdf(): Promise<Uint8Array> {
-  const chunks: Buffer[] = [];
-  const doc = new PDFDocument({ size: [612, 792], margin: 0 });
-  doc.on('data', (chunk: Buffer) => chunks.push(chunk));
-  const done = new Promise<void>((resolveDone) => doc.on('end', resolveDone));
+describe('matchRegionForBox', () => {
+  const page = { width: 612, height: 792, visualRegions: [TABLE_2] };
 
-  doc.font('Helvetica').fontSize(10);
-  doc.text('Table 2: Translation quality in BLEU for each model on the newstest2014 sets.', 100, 72, {
-    lineBreak: false,
+  it('makes a caption hit crop the captioned table', () => {
+    expect(matchRegionForBox({ x: 200, y: 61, width: 20, height: 10 }, page)).toEqual({
+      region: { x: 90, y: 60, width: 320, height: 170 },
+      regionKind: 'table',
+    });
   });
-  const columns = [120, 300, 400];
-  const rows = [
-    ['Model', 'EN-DE', 'EN-FR'],
-    ['ByteNet', '23.75', '39.06'],
-    ['GNMT + RL', '24.60', '39.92'],
-    ['ConvS2S', '25.16', '40.46'],
-    ['Base model', '27.30', '38.10'],
-    ['Big model', '28.40', '41.80'],
-  ];
-  const top = 100;
-  doc
-    .moveTo(110, top - 4)
-    .lineTo(480, top - 4)
-    .stroke();
-  for (const [i, row] of rows.entries()) {
-    const y = top + i * 18;
-    for (const [c, cell] of row.entries()) doc.text(cell, columns[c] ?? 0, y, { lineBreak: false });
-    if (i === 0) {
-      doc
-        .moveTo(110, y + 14)
-        .lineTo(480, y + 14)
-        .stroke();
-    }
-  }
-  doc
-    .moveTo(110, top + rows.length * 18)
-    .lineTo(480, top + rows.length * 18)
-    .stroke();
-  doc.text('Our big model reaches 28.4 BLEU, ahead of every earlier ensemble.', 100, 320, { lineBreak: false });
-  doc.end();
 
-  await done;
-  return new Uint8Array(Buffer.concat(chunks));
-}
+  it('keeps a match box that reaches above the caption inside the crop', () => {
+    const result = matchRegionForBox({ x: 200, y: 50, width: 20, height: 22 }, page);
+    expect(result.region).toEqual({ x: 90, y: 50, width: 320, height: 180 });
+  });
 
-describe('processFile matchesOnly captioned region', () => {
-  it('reports the table under a caption hit and nothing for a prose hit', async () => {
+  it('clamps a caption line that runs past the page edge', () => {
+    const wide = region({ ...TABLE_2, associatedText: [{ ...CAPTION, width: 600 }] });
+    const result = matchRegionForBox({ x: 200, y: 61, width: 20, height: 10 }, { ...page, visualRegions: [wide] });
+    expect(result.region.x + result.region.width).toBeLessThanOrEqual(612);
+    expect(result.regionKind).toBe('table');
+  });
+
+  it('keeps the line crop, with no kind, for a hit outside the caption', () => {
+    const result = matchRegionForBox({ x: 200, y: 150, width: 20, height: 10 }, page);
+    expect(result).not.toHaveProperty('regionKind');
+    expect(result.region.height).toBeLessThan(40);
+  });
+
+  it('keeps the line crop when the pairing is uncertain', () => {
+    const twoCaptions = region({
+      ...TABLE_2,
+      associatedText: [CAPTION, { ...CAPTION, text: 'Table 3: more', y: 220 }],
+    });
+    const result = matchRegionForBox(
+      { x: 200, y: 61, width: 20, height: 10 },
+      { ...page, visualRegions: [twoCaptions] },
+    );
+    expect(result).not.toHaveProperty('regionKind');
+    expect(result.region.height).toBeLessThan(40);
+  });
+});
+
+describe('processFile matchesOnly region', () => {
+  async function search() {
     const out = await processFile('memory://captioned-table.pdf', {
-      sourceData: await buildCaptionedTablePdf(),
+      sourceData: await buildCaptionedTablePdf({ bleuHeader: true }),
       format: 'json',
       noCache: true,
       search: 'BLEU',
       matchesOnly: true,
     });
-    const parsed = JSON.parse(out);
-    const caption = parsed.matches.find((m: { bbox: { y: number } }) => m.bbox.y < 90);
-    const prose = parsed.matches.find((m: { bbox: { y: number } }) => m.bbox.y > 300);
+    return JSON.parse(out).matches as {
+      bbox: { x: number; y: number; width: number; height: number };
+      region: { x: number; y: number; width: number; height: number };
+      regionKind?: string;
+    }[];
+  }
 
-    expect(caption.region.height).toBeLessThan(40);
-    expect(caption.captionedRegion).toMatchObject({ kind: 'table' });
-    const box = caption.captionedRegion;
-    // The box reaches from the caption down past the last table row.
-    expect(box.y).toBeLessThanOrEqual(caption.bbox.y);
-    expect(box.y + box.height).toBeGreaterThanOrEqual(100 + 5 * 18 + 10);
-    expect(box.y + box.height).toBeLessThan(320);
-    expect(prose.captionedRegion).toBeUndefined();
+  it('reports the captioned table as the region of a caption hit', async () => {
+    const matches = await search();
+    const caption = matches.find((m) => m.bbox.y < 90);
+    if (!caption) throw new Error('no caption hit');
+    expect(caption.regionKind).toBe('table');
+    expect(Object.keys(caption)).not.toContain('captionedRegion');
+    // bbox stays on the matched glyphs; the region reaches from the caption
+    // down past the last table row and stops before the prose below.
+    expect(caption.bbox.height).toBeLessThan(15);
+    expect(caption.region.y).toBeLessThanOrEqual(caption.bbox.y);
+    expect(caption.region.y + caption.region.height).toBeGreaterThanOrEqual(100 + 5 * 18 + 10);
+    expect(caption.region.y + caption.region.height).toBeLessThan(320);
+  });
+
+  it('keeps the row region for a hit inside the table and the line for prose', async () => {
+    const matches = await search();
+    const header = matches.find((m) => m.bbox.y > 95 && m.bbox.y < 115);
+    const prose = matches.find((m) => m.bbox.y > 300);
+    if (!header || !prose) throw new Error('missing header or prose hit');
+    expect(header).not.toHaveProperty('regionKind');
+    expect(header.region.height).toBeLessThan(40);
+    expect(header.region.width).toBeGreaterThan(300);
+    expect(prose).not.toHaveProperty('regionKind');
+    expect(prose.region.height).toBeLessThan(40);
   });
 });

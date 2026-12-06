@@ -1,11 +1,10 @@
-import { cropRegionForBox } from '../core/search/boxes.js';
-import { type CaptionedRegion, captionedRegionForBox } from '../core/search/captionedRegion.js';
+import { matchRegionForBox } from '../core/search/matchRegion.js';
 import { type UnreadableSourceReport, unreadableSourceReport } from '../core/warnings/unreadableSource.js';
 import type {
   DocumentResult,
+  MatchRegionKind,
   OutputFormat,
   PageQuality,
-  PageResult,
   PageWarning,
   SearchMatch,
 } from '../types/index.js';
@@ -32,15 +31,17 @@ import { escapeAttr, escapeText } from './xml/helpers.js';
  *   { file, totalPages, queries, totalMatches, pageUserUnits?:
  *     [{ page, userUnit }], matches: [{ page, queryIndex, source, text,
  *     context?, bbox: {x,y,width,height}, region: {x,y,width,height},
- *     captionedRegion?: {kind,x,y,width,height} }],
+ *     regionKind?: "table" | "figure" }],
  *     pageDiagnostics?: [{ page, quality, warnings? }],
  *     unreadableSource?: { pages, notes } }
  * Matches come first in every format so the crop-ready regions are what an
  * agent reads before the diagnostics that qualify them.
  * `bbox` hugs the matched glyphs; `region` is the crop-ready box grown to
- * the containing table row or visual line, and is what --render-region
- * wants. XML carries the same pair as x/y/width/height plus
- * regionX/regionY/regionWidth/regionHeight on <match>.
+ * the containing table row or visual line — or, for a hit in a table or
+ * figure caption, the captioned object itself, flagged by `regionKind` —
+ * and is what --render-region wants. XML carries the same pair as
+ * x/y/width/height plus regionX/regionY/regionWidth/regionHeight (and
+ * regionKind) on <match>.
  * `pageUserUnits` is omitted when every selected page uses the default value
  * 1. It keeps raw match boxes physically interpretable without restoring the
  * full pages[] payload; the emitted region still passes unchanged to
@@ -59,17 +60,14 @@ interface FlatMatch {
   bbox: SearchMatch['bbox'];
   /**
    * Crop-ready box for `--render-region`, grown from `bbox` to the table
-   * row or visual line the hit sits in. `bbox` hugs the glyphs, so
-   * rendering it verbatim shows the row label and none of its values;
-   * this is the box the evidence chain is meant to use.
+   * row or visual line the hit sits in, or to the captioned table or
+   * figure for a caption hit. `bbox` hugs the glyphs, so rendering it
+   * verbatim shows the row label and none of its values; this is the box
+   * the evidence chain is meant to use.
    */
   region: SearchMatch['bbox'];
-  /**
-   * The table or figure whose caption the hit sits in, joined with that
-   * caption. Omitted when the hit is in no paired caption, or in a caption
-   * paired with more than one region.
-   */
-  captionedRegion?: CaptionedRegion;
+  /** Set only when `region` is a captioned table or figure. */
+  regionKind?: MatchRegionKind;
 }
 
 interface MatchesOnlyModel {
@@ -97,11 +95,6 @@ function needsDiagnostics(quality: PageQuality, warnings: PageWarning[] | undefi
   );
 }
 
-function captionedField(bbox: SearchMatch['bbox'], regions: PageResult['visualRegions']) {
-  const captioned = captionedRegionForBox(bbox, regions);
-  return captioned ? { captionedRegion: captioned } : {};
-}
-
 function buildModel(result: DocumentResult, queries: string[]): MatchesOnlyModel {
   const matches: FlatMatch[] = [];
   for (const page of result.pages) {
@@ -117,8 +110,7 @@ function buildModel(result: DocumentResult, queries: string[]): MatchesOnlyModel
         text: m.text,
         ...(m.context !== undefined && { context: m.context }),
         bbox: m.bbox,
-        region: cropRegionForBox(m.bbox, page),
-        ...captionedField(m.bbox, page.visualRegions),
+        ...matchRegionForBox(m.bbox, page),
       });
     }
   }
@@ -159,7 +151,7 @@ function serializableEntry(m: FlatMatch) {
     ...(m.context !== undefined && { context: m.context }),
     bbox: m.bbox,
     region: m.region,
-    ...(m.captionedRegion !== undefined && { captionedRegion: m.captionedRegion }),
+    ...(m.regionKind !== undefined && { regionKind: m.regionKind }),
   };
 }
 
@@ -288,19 +280,14 @@ function formatMarkdown(model: MatchesOnlyModel): string {
   }
   if (model.totalMatches > 0) {
     lines.push('');
-    // The Captioned region column appears only when some hit has one, so a search
-    // that touches no caption keeps the narrower table.
-    const hasCaptioned = model.matches.some((m) => m.captionedRegion !== undefined);
-    lines.push(
-      `| Page | Query | Source | Text | Context | BBox | Region |${hasCaptioned ? ' Captioned region |' : ''}`,
-    );
-    lines.push(`| ---: | --- | --- | --- | --- | --- | --- |${hasCaptioned ? ' --- |' : ''}`);
+    lines.push('| Page | Query | Source | Text | Context | BBox | Region |');
+    lines.push('| ---: | --- | --- | --- | --- | --- | --- |');
     for (const m of model.matches) {
-      const captioned = hasCaptioned
-        ? ` ${m.captionedRegion ? `${m.captionedRegion.kind} ${formatBox(m.captionedRegion)}` : ''} |`
-        : '';
+      // The Region cell stays bare numbers so it pastes straight into
+      // --render-region; what a captioned region stands for rides on Source.
+      const source = m.regionKind ? `${m.source} (region: ${m.regionKind})` : m.source;
       lines.push(
-        `| ${m.page} | ${escapeTableCell(m.query)} | ${m.source} | ${escapeTableCell(m.text)} | ${escapeTableCell(m.context ?? '')} | ${formatBox(m.bbox)} | ${formatBox(m.region)} |${captioned}`,
+        `| ${m.page} | ${escapeTableCell(m.query)} | ${source} | ${escapeTableCell(m.text)} | ${escapeTableCell(m.context ?? '')} | ${formatBox(m.bbox)} | ${formatBox(m.region)} |`,
       );
     }
   }
@@ -390,16 +377,7 @@ function formatXml(model: MatchesOnlyModel): string {
       `regionWidth="${m.region.width}"`,
       `regionHeight="${m.region.height}"`,
     ];
-    if (m.captionedRegion) {
-      const c = m.captionedRegion;
-      attrs.push(
-        `captionedRegionKind="${c.kind}"`,
-        `captionedRegionX="${c.x}"`,
-        `captionedRegionY="${c.y}"`,
-        `captionedRegionWidth="${c.width}"`,
-        `captionedRegionHeight="${c.height}"`,
-      );
-    }
+    if (m.regionKind) attrs.push(`regionKind="${m.regionKind}"`);
     out.push(`<match ${attrs.join(' ')}>`);
     out.push(`<text>${escapeText(m.text)}</text>`);
     if (m.context !== undefined) out.push(`<context>${escapeText(m.context)}</context>`);

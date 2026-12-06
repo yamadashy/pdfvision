@@ -1,10 +1,11 @@
-import type { VisualRegion, VisualRegionKind } from '../../types/index.js';
+import type { MatchRegionKind, VisualRegion } from '../../types/index.js';
+import { captionKind } from '../visualRegions/captions/text.js';
 import { unionBoxes } from './boxes.js';
 import type { Box } from './types.js';
 
 /** A captioned visual region a located box belongs to, as a crop-ready box. */
 export interface CaptionedRegion extends Box {
-  kind: VisualRegionKind;
+  kind: MatchRegionKind;
 }
 
 /**
@@ -19,6 +20,24 @@ function sitsAtEdge(caption: Box, region: Box): boolean {
   const topGap = caption.y - region.y;
   const bottomGap = region.y + region.height - (caption.y + caption.height);
   return topGap <= CAPTION_EDGE_GAP_PT || bottomGap <= CAPTION_EDGE_GAP_PT;
+}
+
+/**
+ * Whether the captioned object is a table or a figure. The caption's own
+ * word ("Table 2", "Fig. 3", "表1") decides first, since the region's kind
+ * only says how it was detected — a ruled table can be found as vector art.
+ * A form or annotation region is never reported, whatever its caption
+ * says, and neither is a region nothing calls a table or figure.
+ */
+function regionKind(caption: string, region: VisualRegion): MatchRegionKind | undefined {
+  if (region.kind === 'form' || region.kind === 'annotation') return undefined;
+  // captionKind wants a word boundary after the keyword; "Table1:" is still a caption.
+  const named = captionKind(caption.replace(/^(\s*(?:table|fig(?:ure)?\.?|plate))(?=\p{N})/iu, '$1 '));
+  if (named === 'table') return 'table';
+  if (named === 'figure' || named === 'plate') return 'figure';
+  if (region.kind === 'table') return 'table';
+  if (region.kind === 'raster' || region.kind === 'vector' || region.kind === 'mixed') return 'figure';
+  return undefined;
 }
 
 function containsPoint(box: Box, x: number, y: number): boolean {
@@ -62,5 +81,6 @@ export function captionedRegionForBox(
   // the region spans more than the one table or figure the caption names.
   const [caption] = captions;
   if (captions.length !== 1 || !caption || !sitsAtEdge(caption, region)) return undefined;
-  return { kind: region.kind, ...unionBoxes([region, caption]) };
+  const kind = regionKind(caption.text, region);
+  return kind ? { kind, ...unionBoxes([region, caption]) } : undefined;
 }
