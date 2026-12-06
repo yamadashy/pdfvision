@@ -78,12 +78,12 @@
     "tesseract.js": "^7.0.0"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.8",
+    "@biomejs/biome": "^2.6.9",
     "@expo-google-fonts/noto-sans-jp": "^0.4.4",
     "@secretlint/secretlint-rule-preset-recommend": "^13.1.0",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "@types/pdfkit": "^0.17.7",
-    "@vitest/coverage-v8": "^5.1.1",
+    "@vitest/coverage-v8": "^5.1.2",
     "es-module-lexer": "3.0.5",
     "oxlint": "^1.95.0",
     "pdfkit": "^0.21.0",
@@ -92,7 +92,7 @@
     "typescript": "^7.0.2",
     "vitepress": "^1.6.4",
     "vitepress-plugin-llms": "^1.15.0",
-    "vitest": "^5.1.1",
-    "wrangler": "^4.167.0"
+    "vitest": "^5.1.2",
+    "wrangler": "^4.169.0"
   }
 }
