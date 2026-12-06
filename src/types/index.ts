@@ -39,6 +39,8 @@ export type {
   LayoutConnection,
   LayoutLine,
   LayoutMarkedText,
+  LayoutRowBar,
+  LayoutRowBars,
   LayoutTable,
   LayoutTableCell,
   LayoutTableRow,

@@ -390,6 +390,11 @@ export async function processDocument(filePath: string, options: ProcessDocument
         pdfJsWarnings,
       };
       const warnings = detectPageWarnings(p, warningContext);
+      // The bars list stands on the warning's evidence: where the warning stays quiet (it defers to
+      // dense_vector_graphics on a page of many shapes), the list is not trusted either.
+      if (p.layout?.rowBars && !warnings.some((warning) => warning.code === 'text_row_vector_bars')) {
+        delete p.layout.rowBars;
+      }
       if (warnings.length > 0) p.warnings = warnings;
       else delete p.warnings;
     }

@@ -118,6 +118,39 @@ describe('text_row_vector_bars', () => {
     expect(codes(warningsFor(decoration.lines, decoration.bars))).not.toContain('text_row_vector_bars');
   });
 
+  it('points at "Bars in rows" when the layout listed the bars, saying whether their axis was read', () => {
+    const { lines, bars } = scheduleRows([
+      [200, 40],
+      [230, 60],
+      [260, 120],
+      [300, 80],
+    ]);
+    const listed = (dated: boolean) => {
+      const result = page([block(40, 90, 500, 400, { lines })], 612, 792);
+      result.layout = {
+        ...result.layout,
+        blocks: result.layout?.blocks ?? [],
+        rowBars: [
+          {
+            x: 200,
+            y: 99,
+            width: 180,
+            height: 64,
+            bars: bars.map((bar) => ({
+              row: 'Task',
+              ...(dated && { start: '9/7', end: '9/14' }),
+              colour: '#5aa469',
+              ...bar,
+            })),
+          },
+        ],
+      };
+      return detectPageWarnings(result, { colouredFills: bars }).find((item) => item.code === 'text_row_vector_bars');
+    };
+    expect(listed(true)?.message).toContain('"Bars in rows" lists each one\'s row, the axis labels at its ends');
+    expect(listed(false)?.message).toContain('but no axis could be read for their start and length');
+  });
+
   it('defers to dense_vector_graphics on pages that already carry it', () => {
     const { lines, bars } = scheduleRows([
       [200, 40],

@@ -164,24 +164,29 @@ Dependency arrows (finish → start): ${LINKS.map(([a, b]) => `${byId(a).name} �
   .map(([a]) => byId(a).name)
   .join(', ')} (dependency arrow only)
 
-**Current reading (ok — recovered through a warning):** the text alone answers the bar-only
-questions wrongly or not at all, as listed below, but the page now carries
-\`text_row_vector_bars\` (issue #265): 13 filled bars sit in the task rows with no text inside them,
-the native text has only the row labels and printed values, and the next step is a render of the
-rows, the timescale and the legend (\`--render-region 23,75.03,743.69,430.36\`), which shows every bar, its
-colour, the dependency arrows and the Today line. Without that render:
+**Current reading (ok — bars read, the rest recovered through warnings):** \`### Bars in rows\`
+(issue #321) lists the ${tasks.length} task bars, each with its row text (ID, task, owner and any plan
+dates), the week-start labels over its first and last stretch, its fill colour and the legend name for
+that colour (\`${migration.id} · ${migration.name} · ${migration.owner} · ${shortDate(weekStart(migration.plan[0]))} · ${shortDate(weekFriday(migration.plan[1]))} | ${weekLabel(migration.bar[0])} | ${weekLabel(migration.bar[1])} | ${STATUS.late.fill} | ${STATUS.late.label}\`).
+The week row is read because its labels step evenly over the bars; the month row (months of four and
+five weeks) is not. \`text_row_vector_bars\` points at that list and names the region
+(\`--render-region 23,75.03,743.69,430.36\`) for what it leaves out. So:
 
-- Question 1 is answered from the plan dates, which drop ${migration.name} (\`10/5/26 | 10/30/26\`)
-  from the week of ${weekLabel(OVERLAP_WEEK)}; its forecast bar runs through it.
-- Question 2: no status appears anywhere in the text; the legend (\`Done / On track / At risk / Late\`)
-  is printed with nothing to attach it to.
-- Question 4 is answered wrongly as the plan end \`10/30/26\`.
+- Question 1 is answered from the bars: ${migration.name} runs ${weekLabel(migration.bar[0])}–${weekLabel(migration.bar[1])},
+  through the week of ${weekLabel(OVERLAP_WEEK)}, whatever its plan dates say.
+- Question 2 is answered from the legend names: ${late.map((t) => t.name).join(', ')} is \`${STATUS.late.label}\`;
+  ${risky.map((t) => t.name).join(' and ')} are \`${STATUS.risk.label}\`.
+- Question 4 is answered to the week: the bar ends in the week of ${weekLabel(migration.bar[1])}, two weeks after the
+  plan end \`${shortDate(weekFriday(migration.plan[1]))}\`; the day (${longDate(weekFriday(migration.bar[1]))}) is not
+  read, since an End names the week column, not a day in it.
+- Not read: the progress strips, the phase summary bars (thinner than the task bars) and the ◆
+  milestones; they are in the warning's render.
 - Question 5: the dependency arrows are not read (they join bars, not boxes of text), but
   \`vector_connectors_unresolved\` (#322) counts them — 6 arrows: the five links and the legend's
   sample — and names their region to render; without that render an agent can only guess from dates.
 - Question 3 cannot be answered from the text: \`Today\` is printed with the legend after the task
   list, with nothing tying it to a date (it used to fall, by luck of the stream order, between the
-  week headers \`10/26\` and \`11/2\`).
+  week headers \`10/26\` and \`11/2\`); the render \`text_row_vector_bars\` names shows the line.
 
 The layout table (\`Table 1 (21 rows × 5 columns)\`) now holds every phase and task row through
 4.5, the tasks without dates included (\`4.2 | Penetration test | Vendor (TBD)\`), so the plan dates

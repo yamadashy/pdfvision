@@ -286,7 +286,29 @@ Page 1 of 1
 | 4.4 | Go-live | R. Solis | 12/18/26 | 12/18/26 |
 | 4.5 | Hypercare | Support |  |  |
 
+### Bars in rows
+
+_Raw readings of filled bars set in text rows: the row's text to the left of each bar; Start and End, the axis label over the bar's first and last stretch; the fill colour and the legend name keyed to it._
+
+#### 13 bars at 339,126,421.32,334
+
+| Row | Start | End | Colour | Legend |
+| --- | --- | --- | --- | --- |
+| 1.1 · Stakeholder interviews · P. Nair · 9/7/26 · 9/18/26 | 9/7 | 9/14 | #9aa3ae | Done |
+| 1.2 · Current-state audit · J. Brandt · 9/14/26 · 9/25/26 | 9/14 | 9/21 | #9aa3ae | Done |
+| 2.1 · UX wireframes · M. Lindqvist · 9/21/26 · 10/9/26 | 9/21 | 10/5 | #9aa3ae | Done |
+| 2.2 · Visual design system · A. Tanaka · 9/28/26 · 10/23/26 | 9/28 | 10/19 | #9aa3ae | Done |
+| 3.1 · API integration · D. Okafor · 10/12/26 · 11/20/26 | 10/12 | 11/16 | #5aa469 | On track |
+| 3.2 · Data migration · S. Kowalski · 10/5/26 · 10/30/26 | 10/5 | 11/9 | #d64545 | Late |
+| 3.3 · Secure messaging module · L. Haddad · 10/19/26 · 11/27/26 | 10/19 | 11/23 | #f0b429 | At risk |
+| 3.4 · Appointment scheduling · D. Okafor · 10/26/26 · 11/27/26 | 10/26 | 11/23 | #5aa469 | On track |
+| 3.5 · Accessibility audit · A. Tanaka · 11/9/26 · 11/20/26 | 11/9 | 11/16 | #5aa469 | On track |
+| 4.1 · QA regression · QA team · 11/23/26 · 12/4/26 | 11/23 | 11/30 | #5aa469 | On track |
+| 4.2 · Penetration test · Vendor (TBD) | 11/30 | 12/7 | #f0b429 | At risk |
+| 4.3 · User acceptance testing · J. Brandt · 12/7/26 · 12/18/26 | 12/7 | 12/14 | #5aa469 | On track |
+| 4.5 · Hypercare · Support | 12/21 | 12/21 | #5aa469 | On track |
+
 ### Warnings
 
-> **warning** (text_row_vector_bars): 13 filled bars sit in text rows (beside "9/18/26", "9/25/26") with no text inside them — the native text has the row labels and any printed values, but not what the bars' start, length or colour shows (dates, durations, status); render that region (--render-region 23,75.03,743.69,430.36) when the answer depends on them
+> **warning** (text_row_vector_bars): 13 filled bars sit in text rows (beside "9/18/26", "9/25/26") with no text inside them — "Bars in rows" lists each one's row, the axis labels at its ends, its colour and the legend name for it; render that region (--render-region 23,75.03,743.69,430.36) for a day within a column or anything else drawn there
 > **warning** (vector_connectors_unresolved): 6 arrows are drawn that could not be tied to two boxes of text (a block arrow, or a line whose ends meet no text), so the connections list leaves them out — what they link exists only in the drawing; render the region (--render-region 362,135,407,399) before saying what leads to what

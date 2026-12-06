@@ -30,6 +30,7 @@ pdfvision document.pdf --layout --format json
 - answers drawn on a form: a tick or cross over a drawn □, a dot in a ○, reported in `layout.markedText` as `checked` / `unchecked` / `selected` / `unselected` with the option's label and the question at the row's left (Markdown: `### Choice marks`), on pages where at least one box is marked.
 - arrows between boxes of text (a flowchart, a process diagram) in `layout.connections` as `from` → `to` with the label beside the arrow (Markdown: `### Connections`, `- A → B (Yes)`), when both ends touch boxes of text and an arrowhead gives the direction.
 - chart values paired with their series by colour in `layout.charts`: a legend swatch's colour matched to a line, slice or bar segment (including bars an office suite paints as one path per series) and the value label set on it, with the axis category (Markdown: `### Chart values`, a series × category grid); a layout-table row made of a chart's legend names is dropped instead of becoming a shifted header, and charts set side by side in their own drawn panels are read panel by panel, so a table row does not join one chart's labels to the next chart's or to a table beside it. See `pdfvision docs visual`.
+- 排列在文字列中的長條（甘特圖的任務條、水平長條圖）輸出到 `layout.rowBars`：每個長條所在列的文字、填色及該顏色對應的圖例名稱；若長條旁有一列等間距的非數字標籤（每週起始日、月份），也會給出長條起訖處所在區間的標籤（Markdown：`### Bars in rows`）。若是數值軸、標籤間距不均或沒有標籤，則只給出列與顏色，不會憑空推測日期。參見 `pdfvision docs visual`。
 - turned text: a sideways table or text box on an upright page, or a landscape sheet set onto a portrait page without `/Rotate`, is read in its own upright frame — lines, row order and tables as a reader turning the page sees them. Its blocks and tables carry `rotation` (the clockwise turn that shows it upright, as `/Rotate` counts it) and keep page-frame bboxes; Markdown notes where the region starts. A turned axis title, margin stamp or header cell is left as before.
 - names set one glyph per text object along a curve or a turned line (map labels, seals) are joined in curve order into one run, so `QUAYSIDE WALK` reads and searches as written.
 - a justified line stretched so far that its word spaces look like column gutters is read as one line when a prose line beside it fills the same measure.
@@ -101,7 +102,7 @@ visual regions 可以作為到多模態模型的橋樑：
 - 掃描頁上的低信心 OCR。
 - 內部標籤可能需要視覺模型讀取的大型 raster 區域。
 - 表單、圖表或示意圖這樣的密集向量頁面。
-- 排列在文字列中的彩色長條，例如甘特圖的任務條或水平長條圖，其日期、工期、數值或狀態不在文字中（`text_row_vector_bars`）；警告會指出需要渲染的區域。
+- 排列在文字列中的彩色長條，例如甘特圖的任務條或水平長條圖，其日期、工期、數值或狀態不在文字中（`text_row_vector_bars`）；警告會指向 `### Bars in rows`，說明是否讀出了座標軸，並指出查看其餘內容需要渲染的區域。
 - 頁面上繪製的箭頭無法對應到兩個文字框，因此不在 `layout.connections` 中（例如甘特條之間的箭頭、連接兩欄的區塊箭頭；`vector_connectors_unresolved`）；警告會指出箭頭數量和需要渲染的區域。
 - 在框（菱形、三角形、圓形或正方形）中繪製小圖形、框內外都沒有文字的符號，例如安全資料表的危害圖示、警告標誌或圖示（`vector_symbols_no_text`）；印了哪些符號不在文字中，警告會指出需要渲染的區域。
 

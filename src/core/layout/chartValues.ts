@@ -38,7 +38,7 @@ const AMBIGUITY = 1.5;
 const MIN_PAIRED_SHARE = 0.7;
 const MIN_VALUES = 3;
 
-interface LegendEntry {
+export interface LegendEntry {
   colour: string;
   name: string;
   swatch: Swatch;
@@ -100,7 +100,7 @@ function chartKey(
  * Swatches with a name right after them on their centre line. A legend
  * names each colour once; a colour named twice keys nothing for sure.
  */
-function legendEntries(spans: readonly TextSpan[], swatches: readonly Swatch[]): LegendEntry[] {
+export function legendEntries(spans: readonly TextSpan[], swatches: readonly Swatch[]): LegendEntry[] {
   const entries: LegendEntry[] = [];
   for (const swatch of swatches) {
     const cy = swatch.y + swatch.height / 2;
@@ -161,13 +161,25 @@ function isSaturated(colour: string): boolean {
   return rgb !== undefined && Math.max(...rgb) - Math.min(...rgb) > SATURATED_SPREAD;
 }
 
-function sameColour(a: string | undefined, b: string | undefined): boolean {
+export function sameColour(a: string | undefined, b: string | undefined): boolean {
   if (a === undefined || b === undefined) return false;
   if (a === b) return true;
   const p = parseHexColor(a);
   const q = parseHexColor(b);
   if (!p || !q) return false;
   return p.every((channel, i) => Math.abs(channel - q[i]) <= SAME_COLOUR);
+}
+
+/**
+ * The one legend name keyed to `colour` on the page, when the legend names
+ * that colour once and the name keys no other colour.
+ */
+export function legendNameOf(colour: string, legends: readonly LegendEntry[]): string | undefined {
+  const names = new Set(legends.filter((entry) => sameColour(entry.colour, colour)).map((entry) => entry.name));
+  if (names.size !== 1) return undefined;
+  const [name] = names;
+  if (legends.some((entry) => entry.name === name && !sameColour(entry.colour, colour))) return undefined;
+  return name;
 }
 
 /**

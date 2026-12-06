@@ -14,6 +14,7 @@ import { appendOverview, formatPhysicalSize } from './markdown/overview.js';
 import { appendJavaScriptActions, appendOcr, appendPageImage, appendWarnings } from './markdown/pageArtifacts.js';
 import { appendSearchMatches } from './markdown/pageSections.js';
 import { repeatedChromeSummary } from './markdown/repeatedChrome.js';
+import { appendRowBars } from './markdown/rowBars.js';
 import { appendStructureItem, appendStructureTables, structureNodeCount } from './markdown/structure.js';
 import { appendVisualRegions } from './markdown/visualRegions.js';
 
@@ -323,6 +324,7 @@ export function formatMarkdownSections(
     if (options.layout && page.layout?.markedText) appendMarkedText(lines, page.layout.markedText);
     if (options.layout && page.layout?.connections) appendConnections(lines, page.layout.connections);
     if (options.layout && page.layout?.charts) appendCharts(lines, page.layout.charts);
+    if (options.layout && page.layout?.rowBars) appendRowBars(lines, page.layout.rowBars);
     // Only render the match table for pages that actually matched. A
     // zero-match page under --search used to emit a noisy
     // `### Search matches / _No search matches found._` block on every
