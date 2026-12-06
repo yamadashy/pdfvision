@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { findChartMarks } from '../../src/core/graphics/chartMarks.js';
 import { findOutlinedText } from '../../src/core/graphics/outlinedText.js';
 import type { VectorShape } from '../../src/core/graphics/vectorShapes.js';
+import { findColourKeyedBarGroups } from '../../src/core/layout/chartValues.js';
 import { buildLayout } from '../../src/core/layout/index.js';
 import { formatMarkdown } from '../../src/output/markdown.js';
 import type { DocumentResult, TextSpan } from '../../src/types/index.js';
@@ -525,6 +526,97 @@ describe('chart values (#302)', () => {
       'School 36%',
       'Other 21%',
     ]);
+  });
+});
+
+describe('bars painted one path per series (#302)', () => {
+  const KEY: Array<[string, string]> = [
+    ['Work', '#283593'],
+    ['School', '#00838f'],
+    ['Other', '#757575'],
+  ];
+  const ROWS = [
+    ['2022', [50, 30, 20]],
+    ['2023', [46, 33, 21]],
+    ['2024', [43, 36, 21]],
+    ['2025', [39, 38, 23]],
+  ] as const;
+
+  /** A stacked chart whose series each paint every segment as one path, one rectangle per subpath. */
+  function officeStacked(names: ReadonlyArray<string> = KEY.map(([name]) => name)) {
+    const spans: TextSpan[] = [];
+    const shapes: VectorShape[] = [];
+    KEY.forEach(([, colour], i) => {
+      shapes.push(filledRect(96 + i * 100, 100, 8, 8, colour));
+      spans.push(span(names[i], 108 + i * 100, 100, 8, 30));
+    });
+    const cursors = ROWS.map(() => 96);
+    KEY.forEach(([, colour], i) => {
+      const rects = ROWS.map(([, shares], r) => {
+        const top = 120 + r * 26;
+        const width = shares[i] * 3;
+        const x = cursors[r];
+        cursors[r] += width;
+        spans.push(span(`${shares[i]}%`, x + width / 2 - 6, top + 5, 8, 12));
+        return [
+          [x, top],
+          [x + width, top],
+          [x + width, top + 18],
+          [x, top + 18],
+        ] as const;
+      });
+      shapes.push(shape(rects, { fill: colour }));
+    });
+    ROWS.forEach(([year], r) => {
+      spans.push(span(year, 70, 125 + r * 26, 8.5, 18));
+    });
+    return { spans, shapes };
+  }
+
+  it('reads each rectangle of a series path as a bar of its own', () => {
+    const { spans, shapes } = officeStacked();
+    const bar = layoutOf(spans, shapes).charts?.find((c) => c.kind === 'bar');
+    expect(bar?.values.filter((v) => v.category === '2024').map((v) => `${v.series} ${v.value}`)).toEqual([
+      'Work 43%',
+      'School 36%',
+      'Other 21%',
+    ]);
+    expect(bar?.unpaired ?? 0).toBe(0);
+  });
+
+  it('pairs nothing when the legend gives two colours one name, yet still finds the bars', () => {
+    const { spans, shapes } = officeStacked(['Work', 'School', 'Work']);
+    const charts = layoutOf(spans, shapes).charts ?? [];
+    expect(charts.flatMap((c) => c.values).filter((v) => v.series === 'Work')).toEqual([]);
+    const set = shapeSet(shapes);
+    const groups = findColourKeyedBarGroups(spans, findChartMarks(set), set);
+    expect(groups).toEqual([{ x: 96, y: 120, width: 300, height: 96 }]);
+  });
+
+  it('does not take a path apart when one of its subpaths is not an upright rectangle', () => {
+    const { spans, shapes } = officeStacked();
+    const work = shapes.find((s) => s.fill === '#283593' && s.subpaths.length > 1) as VectorShape;
+    const skewed = shape(
+      [
+        ...work.subpaths.map((sub) => [0, 2, 4, 6].map((i) => [sub.points[i], sub.points[i + 1]] as const)),
+        [
+          [300, 300],
+          [320, 305],
+          [318, 320],
+        ],
+      ],
+      { fill: '#283593' },
+    );
+    const bar = layoutOf(spans, [...shapes.filter((s) => s !== work), skewed]).charts?.find((c) => c.kind === 'bar');
+    expect(bar?.values.some((v) => v.series === 'Work') ?? false).toBe(false);
+  });
+
+  it('counts a value with no category as unpaired and reports the rest', () => {
+    const { spans, shapes } = officeStacked();
+    const withoutYear = spans.filter((s) => s.text !== '2023');
+    const bar = layoutOf(withoutYear, shapes).charts?.find((c) => c.kind === 'bar');
+    expect(new Set(bar?.values.map((v) => v.category))).toEqual(new Set(['2022', '2024', '2025']));
+    expect(bar?.unpaired).toBe(3);
   });
 });
 

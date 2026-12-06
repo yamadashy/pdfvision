@@ -31,6 +31,7 @@ import { vectorFigureEvidence } from '../graphics/vectorFigures.js';
 import { countVectorPaintOps } from '../graphics/vectorOps.js';
 import { emptyShapeSet } from '../graphics/vectorShapes.js';
 import { unresolvedArrows } from '../layout/arrows.js';
+import { findColourKeyedBarGroups } from '../layout/chartValues.js';
 import { buildLayout } from '../layout/index.js';
 import { buildLinks, isLinkAnnotation } from '../links/index.js';
 import { nonPrintableStats } from '../quality/nonPrintable.js';
@@ -170,7 +171,11 @@ export async function extractPageData(
   const imageBoxes = flags.imageBoxes ? allBoxes : undefined;
   const vectorBoxes = flags.vectorBoxes ? allVectorBoxes : undefined;
   const chartMarks = findChartMarks(vectorShapes);
-  const vectorFigures = vectorFigureEvidence(chartMarks, findOutlinedText(vectorShapes, spans, { width, height }));
+  const vectorFigures = vectorFigureEvidence(
+    chartMarks,
+    findOutlinedText(vectorShapes, spans, { width, height }),
+    findColourKeyedBarGroups(spans, chartMarks, vectorShapes),
+  );
   // Build layout internally for form-field labels and visual-region table
   // hints, but only expose pages[].layout when --layout is explicitly on.
   const internalLayout =

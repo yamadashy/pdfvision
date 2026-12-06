@@ -1,8 +1,9 @@
 import type { LayoutChart, LayoutChartValue, LayoutTable, TextSpan } from '../../types/index.js';
+import { barSegments } from '../graphics/barSegments.js';
 import { type ChartMarks, insidePolygon, type Swatch } from '../graphics/chartMarks.js';
 import type { TextColourRun } from '../graphics/opaqueFillText.js';
 import { parseHexColor } from '../graphics/paintColor.js';
-import { isBlankFill, type Point, vertices } from '../graphics/shapeKinds.js';
+import type { Point } from '../graphics/shapeKinds.js';
 import type { VectorShape, VectorShapeSet } from '../graphics/vectorShapes.js';
 import { type BBox, round2 } from './geometry.js';
 
@@ -63,15 +64,9 @@ export function readChartValues(
   textColours?: readonly TextColourRun[],
 ): ChartReading {
   const empty: ChartReading = { charts: [], legends: [] };
-  if (!marks || marks.swatches.length < 2) return empty;
-  const legends = legendEntries(spans, marks.swatches);
-  if (legends.length < 2) return empty;
-  const key: Key = {
-    entries: legends,
-    panels: (shapes?.shapes ?? []).filter(
-      (shape) => shape.subpaths.length === 1 && shape.subpaths[0].closed && shape.width >= 40 && shape.height >= 30,
-    ),
-  };
+  const key = chartKey(spans, marks, shapes);
+  if (!marks || !key) return empty;
+  const legends = key.entries;
   const legendSpans = new Set(legends.flatMap((entry) => entry.spans));
   const values = spans.filter((span) => !legendSpans.has(span) && NUMERIC.test(span.text.trim()));
   const charts: LayoutChart[] = [];
@@ -83,6 +78,22 @@ export function readChartValues(
   if (lineChart) charts.push(lineChart);
   charts.push(...readBars(shapes, values, spans, key));
   return { charts, legends };
+}
+
+function chartKey(
+  spans: readonly TextSpan[],
+  marks: ChartMarks | undefined,
+  shapes: VectorShapeSet | undefined,
+): Key | undefined {
+  if (!marks || marks.swatches.length < 2) return undefined;
+  const entries = legendEntries(spans, marks.swatches);
+  if (entries.length < 2) return undefined;
+  return {
+    entries,
+    panels: (shapes?.shapes ?? []).filter(
+      (shape) => shape.subpaths.length === 1 && shape.subpaths[0].closed && shape.width >= 40 && shape.height >= 30,
+    ),
+  };
 }
 
 /**
@@ -174,7 +185,10 @@ function seriesOf(colour: string, key: Key, mark: BBox): string | undefined {
     .sort((a, b) => a.distance - b.distance);
   if (matches.length === 0) return undefined;
   if (matches.length > 1 && matches[1].distance <= matches[0].distance * 2 + 20) return undefined;
-  return matches[0].entry.name;
+  const { name } = matches[0].entry;
+  // One name keyed to two colours (`X(Twitter)` under two legend groups) cannot tell its series apart.
+  if (scoped.some((entry) => entry.name === name && !sameColour(entry.colour, colour))) return undefined;
+  return name;
 }
 
 /** The smallest drawn frame round the mark, well larger than it: the chart's panel. */
@@ -354,15 +368,9 @@ function readBars(
 ): LayoutChart[] {
   if (!shapes) return [];
   const swatchSet = new Set(legends.entries.map((entry) => `${entry.swatch.x},${entry.swatch.y}`));
-  const bars = shapes.shapes.filter((shape) => {
-    if (shape.fill === undefined || isBlankFill(shape.fill) || shape.subpaths.length !== 1 || shape.curves > 0) {
-      return false;
-    }
-    if (swatchSet.has(`${shape.x},${shape.y}`)) return false;
-    const points = vertices(shape);
-    return (
-      points.length === 4 && shape.width >= 3 && shape.height >= 3 && seriesOf(shape.fill, legends, shape) !== undefined
-    );
+  const bars = shapes.shapes.flatMap(barSegments).filter((shape) => {
+    if (shape.fill === undefined || swatchSet.has(`${shape.x},${shape.y}`)) return false;
+    return shape.width >= 3 && shape.height >= 3 && seriesOf(shape.fill, legends, shape) !== undefined;
   });
   // Charts set side by side each in their own panel are read apart: one row of bars never crosses a frame.
   const groups = new Map<BBox | undefined, VectorShape[]>();
@@ -378,6 +386,50 @@ function readBars(
     const own = (span: TextSpan) => !others.some((other) => contains(other, centreOf(span)));
     return readBarGroup(group, values.filter(own), spans.filter(own), legends);
   });
+}
+
+/**
+ * Where bars painted in legend colours stand, whether or not their values
+ * could be paired: at least three rectangles of one thickness and several
+ * lengths in one panel, each group's box. A legend colour shared by two
+ * series, or values set beside the bars rather than in them, leave such a
+ * chart unread; the box still says a chart is there.
+ */
+export function findColourKeyedBarGroups(
+  spans: readonly TextSpan[],
+  marks: ChartMarks | undefined,
+  shapes: VectorShapeSet | undefined,
+): BBox[] {
+  const key = chartKey(spans, marks, shapes);
+  if (!key || !shapes) return [];
+  const swatches = new Set(key.entries.map((entry) => `${entry.swatch.x},${entry.swatch.y}`));
+  const groups = new Map<BBox | undefined, BBox[]>();
+  for (const bar of shapes.shapes.flatMap(barSegments)) {
+    if (bar.width < 3 || bar.height < 3 || swatches.has(`${bar.x},${bar.y}`)) continue;
+    const frame = panelOf(bar, key.panels);
+    const scoped = frame ? key.entries.filter((entry) => contains(frame, centreOf(entry.box))) : key.entries;
+    if (!scoped.some((entry) => sameColour(entry.colour, bar.fill))) continue;
+    groups.set(frame, [...(groups.get(frame) ?? []), bar]);
+  }
+  return [...groups.values()].flatMap((bars) => {
+    const columns = barsOfOneThickness(bars, 'width', 'height');
+    const rows = barsOfOneThickness(bars, 'height', 'width');
+    const best = columns.length >= rows.length ? columns : rows;
+    return best.length > 0 ? [unionOf(best)] : [];
+  });
+}
+
+/** The largest set of bars sharing `shared` (±1pt) whose `varying` sides take three lengths or more. */
+function barsOfOneThickness(bars: readonly BBox[], shared: 'width' | 'height', varying: 'width' | 'height'): BBox[] {
+  let best: BBox[] = [];
+  for (const bar of bars) {
+    const group = bars.filter((other) => Math.abs(other[shared] - bar[shared]) <= 1);
+    if (group.length < MIN_VALUES || group.length <= best.length) continue;
+    const lengths = group.map((other) => other[varying]).sort((a, b) => a - b);
+    const distinct = lengths.filter((length, i) => i === 0 || length - lengths[i - 1] > 2);
+    if (distinct.length >= MIN_VALUES) best = group;
+  }
+  return best;
 }
 
 function readBarGroup(
@@ -406,7 +458,12 @@ function readBarGroup(
     }
     const row = inside.length > 0 ? rowLabel(bar, bars, spans) : undefined;
     if (row !== undefined) rows++;
-    const category = row ?? groupLabelBelow(stackBase(bar, bars), outside);
+    const category = row ?? groupLabelBelow(stackBase(bar, bars), outside, bars);
+    // A value whose category is not on the drawing's axis is not placed; it is left to the warning.
+    if (category === undefined) {
+      unpaired++;
+      continue;
+    }
     out.push(chartValue(span, series, category));
     used.push(bar);
   }
@@ -416,8 +473,6 @@ function readBarGroup(
     unpaired += span.text.match(NUMERIC_LABELS)?.length ?? 0;
   }
   if (out.length < MIN_VALUES || out.length < (out.length + unpaired) * MIN_PAIRED_SHARE) return [];
-  // Only charts whose categories all resolved are worth a table; partial ones stay with the warning.
-  if (out.some((value) => value.category === undefined)) return [];
   // Horizontal bars take their categories down the page, vertical bars across it.
   return [chartOf('bar', unionOf(used), sortValues(out, legends.entries, rows === out.length ? 'y' : 'x'), unpaired)];
 }
@@ -469,18 +524,25 @@ function stackBase(bar: VectorShape, bars: readonly VectorShape[]): BBox {
  * centre lies within about a bar's width of the bar's centre (a grouped
  * chart centres one label under each group).
  */
-function groupLabelBelow(bar: BBox, spans: readonly TextSpan[]): string | undefined {
+function groupLabelBelow(bar: BBox, spans: readonly TextSpan[], bars: readonly BBox[]): string | undefined {
   const cx = bar.x + bar.width / 2;
   const base = bar.y + bar.height;
   const below = spans.filter(
     (span) =>
       span.y >= base - 1 &&
       span.y <= base + Math.max(30, (span.fontSize || span.height) * 2) &&
-      Math.abs(centreOf(span).x - cx) <= Math.max(3, bar.width * 1.2),
+      Math.abs(centreOf(span).x - cx) <= Math.max(3, bar.width * 1.2) &&
+      !labelsAnotherRow(span, bars),
   );
   const top = Math.min(...below.map((span) => span.y));
   const row = below.filter((span) => span.y <= top + 1);
   return row.length === 1 ? row[0].text.trim() || undefined : undefined;
+}
+
+/** A label level with a bar to its right is that bar row's label (the next year down), not a category under a column. */
+function labelsAnotherRow(span: TextSpan, bars: readonly BBox[]): boolean {
+  const cy = span.y + span.height / 2;
+  return bars.some((bar) => cy >= bar.y && cy <= bar.y + bar.height && bar.x >= span.x + span.width - 0.5);
 }
 
 /** The text at the left of a horizontal bar's row, before its first segment. */
