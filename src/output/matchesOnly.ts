@@ -22,10 +22,12 @@ import { escapeAttr, escapeText } from './xml/helpers.js';
  * The JSON/TOON model has this flat shape; Markdown and XML expose the same
  * report metadata and match fields in their native representations:
  *   { file, totalPages, queries, totalMatches, pageUserUnits?:
- *     [{ page, userUnit }], pageDiagnostics?: [{ page, quality, warnings? }],
- *     unreadableSource?: { pages, notes }, matches: [{ page, queryIndex,
- *     source, text, context?, bbox: {x,y,width,height},
- *     region: {x,y,width,height} }] }
+ *     [{ page, userUnit }], matches: [{ page, queryIndex, source, text,
+ *     context?, bbox: {x,y,width,height}, region: {x,y,width,height} }],
+ *     pageDiagnostics?: [{ page, quality, warnings? }],
+ *     unreadableSource?: { pages, notes } }
+ * Matches come first in every format so the crop-ready regions are what an
+ * agent reads before the diagnostics that qualify them.
  * `bbox` hugs the matched glyphs; `region` is the crop-ready box grown to
  * the containing table row or visual line, and is what --render-region
  * wants. XML carries the same pair as x/y/width/height plus
@@ -119,9 +121,9 @@ function buildModel(result: DocumentResult, queries: string[]): MatchesOnlyModel
     queries,
     totalMatches: matches.length,
     ...(pageUserUnits.length > 0 && { pageUserUnits }),
+    matches,
     ...(pageDiagnostics.length > 0 && { pageDiagnostics }),
     ...(unreadableSource.pages.length > 0 && { unreadableSource }),
-    matches,
   };
 }
 
@@ -146,9 +148,9 @@ function serializableModel(model: MatchesOnlyModel) {
     queries: model.queries,
     totalMatches: model.totalMatches,
     ...(model.pageUserUnits !== undefined && { pageUserUnits: model.pageUserUnits }),
+    matches: model.matches.map(serializableEntry),
     ...(model.pageDiagnostics !== undefined && { pageDiagnostics: model.pageDiagnostics }),
     ...(model.unreadableSource !== undefined && { unreadableSource: model.unreadableSource }),
-    matches: model.matches.map(serializableEntry),
   };
 }
 
@@ -171,17 +173,52 @@ function warningIndexReferences(warning: PageWarning): string[] {
   return references;
 }
 
-function appendMarkdownDiagnostics(lines: string[], diagnostics: PageDiagnostic[] | undefined): void {
+function markdownQuality(quality: PageQuality): string {
+  const visual = quality.visualStatus === undefined ? '' : `; visual: \`${quality.visualStatus}\``;
+  return `native: \`${quality.nativeTextStatus}\`${visual}`;
+}
+
+/**
+ * One compact token for a page the search did not hit: its warning codes
+ * (severity only when it is not the default `warning`) and any non-OK
+ * quality. The full messages carry per-page `--render-region` suggestions
+ * that compete with the match regions above for the agent's next step, and
+ * they describe pages the answer is not on.
+ */
+function collapsedDiagnostic(diagnostic: PageDiagnostic): string {
+  const parts: string[] = [];
+  if (diagnostic.quality.nativeTextStatus !== 'ok') parts.push(`native \`${diagnostic.quality.nativeTextStatus}\``);
+  if (diagnostic.quality.visualStatus !== undefined && diagnostic.quality.visualStatus !== 'ok') {
+    parts.push(`visual \`${diagnostic.quality.visualStatus}\``);
+  }
+  for (const warning of diagnostic.warnings ?? []) {
+    parts.push(warning.severity === 'warning' ? `\`${warning.code}\`` : `\`${warning.code}\` (${warning.severity})`);
+  }
+  return `${diagnostic.page} ${parts.join(', ')}`;
+}
+
+/**
+ * Diagnostics follow the match table. Pages carrying a hit keep every
+ * warning in full, since they qualify the evidence the agent is about to
+ * crop. When the search hit somewhere, pages without a hit collapse to their
+ * codes plus one shared hint; when it hit nowhere, the diagnostics are the
+ * whole answer and stay in full.
+ */
+function appendMarkdownDiagnostics(lines: string[], model: MatchesOnlyModel): void {
+  const diagnostics = model.pageDiagnostics;
   if (!diagnostics) return;
+
+  const hitPages = new Set(model.matches.map((m) => m.page));
+  const collapse = model.totalMatches > 0;
+  const detailed = collapse ? diagnostics.filter((d) => hitPages.has(d.page)) : diagnostics;
+  const collapsed = collapse ? diagnostics.filter((d) => !hitPages.has(d.page)) : [];
 
   lines.push('');
   lines.push('## Diagnostics');
   lines.push('');
   let hasIndexReferences = false;
-  for (const diagnostic of diagnostics) {
-    const visual =
-      diagnostic.quality.visualStatus === undefined ? '' : `; visual: \`${diagnostic.quality.visualStatus}\``;
-    lines.push(`- **Page ${diagnostic.page}** — native: \`${diagnostic.quality.nativeTextStatus}\`${visual}`);
+  for (const diagnostic of detailed) {
+    lines.push(`- **Page ${diagnostic.page}** — ${markdownQuality(diagnostic.quality)}`);
     for (const warning of diagnostic.warnings ?? []) {
       const references = warningIndexReferences(warning);
       hasIndexReferences ||= references.length > 0;
@@ -189,10 +226,19 @@ function appendMarkdownDiagnostics(lines: string[], diagnostics: PageDiagnostic[
       lines.push(`  - **${warning.severity}** (\`${warning.code}\`): ${escapeInline(warning.message)}${referenceText}`);
     }
   }
+  if (collapsed.length > 0) {
+    lines.push(`- **Pages without a match:** ${collapsed.map(collapsedDiagnostic).join('; ')}`);
+  }
   if (hasIndexReferences) {
     lines.push('');
     lines.push(
       '_Warning indices refer to `layout.blocks` or `imageBoxes` in the full report; those arrays are omitted here._',
+    );
+  }
+  if (collapsed.length > 0) {
+    lines.push('');
+    lines.push(
+      '_Codes only for pages without a match: `pdfvision docs warnings <code>` explains one; `-p <page>` prints them in full._',
     );
   }
 }
@@ -218,18 +264,18 @@ function formatMarkdown(model: MatchesOnlyModel): string {
       `- **Page UserUnits:** ${model.pageUserUnits.map((item) => `${item.page}=${item.userUnit}`).join(', ')}`,
     );
   }
-  appendMarkdownDiagnostics(lines, model.pageDiagnostics);
-  appendMarkdownUnreadableSource(lines, model.unreadableSource);
-  if (model.totalMatches === 0) return lines.join('\n');
-
-  lines.push('');
-  lines.push('| Page | Query | Source | Text | Context | BBox | Region |');
-  lines.push('| ---: | --- | --- | --- | --- | --- | --- |');
-  for (const m of model.matches) {
-    lines.push(
-      `| ${m.page} | ${escapeTableCell(m.query)} | ${m.source} | ${escapeTableCell(m.text)} | ${escapeTableCell(m.context ?? '')} | ${formatBox(m.bbox)} | ${formatBox(m.region)} |`,
-    );
+  if (model.totalMatches > 0) {
+    lines.push('');
+    lines.push('| Page | Query | Source | Text | Context | BBox | Region |');
+    lines.push('| ---: | --- | --- | --- | --- | --- | --- |');
+    for (const m of model.matches) {
+      lines.push(
+        `| ${m.page} | ${escapeTableCell(m.query)} | ${m.source} | ${escapeTableCell(m.text)} | ${escapeTableCell(m.context ?? '')} | ${formatBox(m.bbox)} | ${formatBox(m.region)} |`,
+      );
+    }
   }
+  appendMarkdownDiagnostics(lines, model);
+  appendMarkdownUnreadableSource(lines, model.unreadableSource);
   return lines.join('\n');
 }
 
@@ -300,8 +346,6 @@ function formatXml(model: MatchesOnlyModel): string {
     for (const item of model.pageUserUnits) out.push(`<page no="${item.page}" userUnit="${item.userUnit}"/>`);
     out.push('</pageUserUnits>');
   }
-  appendXmlDiagnostics(out, model.pageDiagnostics);
-  appendXmlUnreadableSource(out, model.unreadableSource);
   for (const m of model.matches) {
     const attrs = [
       `page="${m.page}"`,
@@ -321,6 +365,8 @@ function formatXml(model: MatchesOnlyModel): string {
     if (m.context !== undefined) out.push(`<context>${escapeText(m.context)}</context>`);
     out.push('</match>');
   }
+  appendXmlDiagnostics(out, model.pageDiagnostics);
+  appendXmlUnreadableSource(out, model.unreadableSource);
   out.push('</matches>');
   return out.join('\n');
 }
