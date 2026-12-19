@@ -61,6 +61,22 @@ describe('paragraphForBox', () => {
     expect(paragraphForBox({ x: 200, y: 213, width: 20, height: 9.96 }, page([list]))).toBeUndefined();
   });
 
+  it('splits bullets the layout classifier knows, with or without a space', () => {
+    const bullets = block([
+      line(100, 396, { text: '◆First item runs here' }),
+      line(111, 396, { text: '・Second item runs here' }),
+    ]);
+    expect(paragraphForBox({ x: 300, y: 112, width: 20, height: 9.96 }, page([bullets]))).toBeUndefined();
+  });
+
+  it('keeps the line for a caption with no paired region', () => {
+    const caption = block([
+      line(200, 396, { text: 'Figure 1: comparison of the two methods on' }),
+      line(211, 200, { text: 'every benchmark we ran.' }),
+    ]);
+    expect(paragraphForBox({ x: 300, y: 201, width: 20, height: 9.96 }, page([caption]))).toBeUndefined();
+  });
+
   it('keeps the line in a table of contents', () => {
     const toc = block([
       line(100, 396, { text: '5.1 Request-Line ........................ 35' }),

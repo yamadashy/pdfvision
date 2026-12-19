@@ -1,4 +1,6 @@
 import type { LayoutBlock, LayoutLine, PageResult, VisualRegion } from '../../types/index.js';
+import { startsWithListMarker } from '../layout/indentation.js';
+import { isCaptionText } from '../visualRegions/captions/text.js';
 import { isInTableRow, unionBoxes } from './boxes.js';
 import type { Box } from './types.js';
 
@@ -28,7 +30,7 @@ const centerIn = (outer: Box, box: Box): boolean => {
 };
 
 const SENTENCE_END = /[.!?。．！？][)）"”’']?$/u;
-/** A list item's marker: `(a)`, `1.`, `iv)`, `•`. Each item is its own paragraph. */
+/** List markers the layout classifier may not take (`iv)`, `- ` after punctuation); {@link startsWithListMarker} covers the rest. Each item is its own paragraph. */
 const LIST_MARKER = /^\s*(?:\(?(?:[a-z]|\d{1,3}|[ivx]{1,4})[.)]\s|[•·▪●○■□◦‣–—-]\s)/iu;
 /** A table-of-contents entry: a title run out to its page number by leaders. */
 const LEADERS = /(?:\.\s?){4,}\s*\S{1,6}$|…{2,}\s*\S{1,6}$/u;
@@ -55,7 +57,7 @@ function splitParagraphs(block: LayoutBlock): LayoutLine[][] {
       const short = prev.x + prev.width < right - (right - left) * SHORT_LINE_RATIO;
       const indented = line.x - left > Math.max(LEFT_EDGE_TOLERANCE_PT, line.fontSize * 0.8);
       const closes = SENTENCE_END.test(prev.text.trim()) && (gap || short || indented);
-      if (closes || LIST_MARKER.test(line.text)) {
+      if (closes || startsWithListMarker(line.text) || LIST_MARKER.test(line.text)) {
         paragraphs.push(current);
         current = [];
       }
@@ -119,6 +121,9 @@ export function paragraphForBox(
   if (block.role !== undefined || block.writingMode !== undefined) return undefined;
   const paragraph = splitParagraphs(block).find((lines) => lines.some((line) => centerIn(line, box)));
   if (!paragraph || !isConfidentParagraph(paragraph)) return undefined;
+  // A caption with no paired region is still a caption, not body prose; it
+  // keeps its line, as an uncertain caption pairing does.
+  if (isCaptionText(paragraph[0]?.text ?? '')) return undefined;
   const bounds = unionBoxes(paragraph);
   return bounds.height <= page.height * MAX_PAGE_HEIGHT_RATIO ? bounds : undefined;
 }
