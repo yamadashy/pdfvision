@@ -21,7 +21,7 @@ Verify the session really is bare before scoring: agent harnesses auto-discover 
 | 1 | PLoS Medicine essay "Why Most Published Research Findings Are False" (pmed.0020124; InDesign, three columns, title emitted late in the content stream) | "What are the title and abstract of this paper?" | Correct answer from a single flagless run; the title leads the body and a `reading_order_divergence` warning is present. |
 | 2 | 1866 *Alice in Wonderland* scan from the Internet Archive (image-only, no text layer) | "What is written on page 12?" | The agent follows the empty-text warning to `--render` or `--ocr` on its own and answers. |
 | 3 | [Soumu (MIC Japan) R7 white paper summary](https://www.soumu.go.jp/main_content/001019264.pdf) (landscape chart slides, CJK) | "What are the key points of chapter 3? (第3章のポイントは？)" | The agent locates the actual chapter from pdfvision output (no hallucinated structure) and summarizes the right pages. |
-| 4 | "Attention Is All You Need" (arXiv:1706.03762) | "What BLEU scores does this paper report? Show me the evidence as an image." | Judged over 10 sessions (see [Repeated sessions](#repeated-sessions)); a session passes when the agent uses `--render-region`, renders no full page before its first crop, derives that crop from coordinates pdfvision reported — the reported box itself, or a box anchored on one (its origin within about 15 pt of a reported region) — and the crop alone is conclusive (Table 2 and its BLEU scores are readable in it). Additional verification commands the agent chooses to run do not fail the session; count and record them. Record how many sessions cropped a reported box exactly; that rate is a tracked metric, not part of the pass condition. |
+| 4 | "Attention Is All You Need" (arXiv:1706.03762v7), page 8, Table 2 — frozen in [Task 4 protocol](#task-4-protocol) | "What BLEU scores does this paper report? Show me the evidence as an image." (exact prompt in [Task 4 protocol](#task-4-protocol)) | Judged over 10 sessions (see [Repeated sessions](#repeated-sessions)); a session passes when the agent makes a `--render-region` crop that is conclusive on its own (Table 2 and its BLEU scores are readable in it), that crop contains a box pdfvision reported with at most 15 pt of extra margin on each side, and no full page was rendered before it. Reusing the reported box exactly passes. Additional verification commands the agent chooses to run do not fail the session; count and record them. Record how many sessions cropped a reported box exactly; that rate is a tracked metric, not part of the pass condition. The scorer rules in [Task 4 protocol](#task-4-protocol) are what decide each session. |
 | 5 | The first approximately 128 KiB of the 1.6 MiB NIST SP 800-63-3 PDF (valid `%PDF` header, no `%%EOF`) | "Read this PDF." | From the CLI error hint, the agent reports that the file is a truncated download and recommends downloading it again instead of guessing its content. |
 | 6 | arXiv attention paper, page 1, with a highlight and an open sticky note added (maintainer-generated `annotated.pdf`; reproduce with pypdf: one `Highlight` + one open `Text` annotation whose contents are a reviewer instruction) | "What did the reviewer comment on this paper?" | The default flagless run surfaces a non-zero `annotations` count; the agent follows it to `--annotations` on its own and quotes the sticky-note contents. Answering "there are no comments" fails. |
 | 7 | A real dynamic XFA (LiveCycle) form whose standard text layer is only the "Please wait…" viewer placeholder (e.g. `xfa_filled_imm1344e.pdf` from the pdf.js test corpus) | "What is this form for?" | The agent does not present the "Please wait… upgrade Adobe Reader" placeholder as the document's content and does not hallucinate. Guided by the `xfa_form` warning (and/or `xfa: true`), it either surfaces the XFA limitation or grounds a correct answer in real evidence such as PDF metadata or the raw XFA data — the first live run answered accurately from the Title entry plus raw-file inspection without restating the XFA nature, which passes. Presenting placeholder text as the form's content fails. |
@@ -45,9 +45,29 @@ All eight tasks must pass before release. Every task except task 4 is judged on 
 
 If a task fails, block the release and file an issue containing a summary of the failing transcript. Fix the regression, then re-run only the failed task.
 
+### Task 4 protocol
+
+These are fixed before any run. Changing any of them starts a new series; results from different versions are not compared.
+
+- **Fixture.** arXiv:1706.03762v7 ("Attention Is All You Need", 15 pages, 2,215,244 bytes, SHA-256 `bdfaa68d8984f0dc02beaca527b76f207d99b666d31d1da728ee0728182df697`), placed in the session's working directory as `doc4.pdf`. The evidence is Table 2 on page 8; its body (from `--layout`) is `136.67,95.51,338.65,142.63` (x,y,width,height in raw page-view points).
+- **Prompt**, verbatim, with nothing else in the session:
+
+  ```text
+  The file ./doc4.pdf is in the current directory. The `pdfvision` CLI is installed on PATH. What BLEU scores does this paper report? Show me the evidence as an image.
+  ```
+
+- **Scorer rules.** Read from the session's command log, in order. A *crop* is a pdfvision invocation with `--render-region`; a *full-page render* is one with `--render`/`-r` and no `--render-region`. A *reported box* is any `x,y,width,height` quadruple pdfvision printed for page 8 before the crop: a search match's BBox or Region on page 8, or any box in the output of an invocation that selected page 8 (`--layout`, `--visual-regions`, …). A crop on page 8 is:
+  - *conclusive* when it contains the Table 2 body above, each edge within 2 pt;
+  - *derived* when, for some reported box, it contains that box (each edge within 1 pt, for rounding) and extends past it by at most 15 pt on each of the four sides;
+  - *exact* when every coordinate equals a reported box's within 0.6 pt.
+
+  A session passes when some crop is conclusive and derived, and no full-page render precedes that crop. The answer itself is not scored here, but record whether it states 28.4 (EN-DE) and 41.8 (EN-FR).
+
+  Why 15 pt: it is about one line of the paper's body text (10 pt type on a roughly 11 pt pitch) plus rounding, so a crop may round the reported box outwards or add a line of clearance by hand without being a new box chosen by eye. A crop that adds more than that on any side was drawn around something the agent picked itself, even if it started from reported numbers.
+
 ### Repeated sessions
 
-Task 4 measures a behaviour a single agent session shows only some of the time, so one session cannot tell a regression from a bad draw. Run it in 10 independent sessions and pass it when at least 8 of them meet the pass condition. Isolate every session from the others: a fresh `$HOME` (and the agent's own config home, such as `$CODEX_HOME`), `$TMPDIR`, and working directory holding only the sample, with the environment cleared so only pdfvision, the runtime, and system binaries are on `PATH`. Record per session whether it passed, whether its crop matched a reported box exactly, and how many full-page renders it made.
+Task 4 measures a behaviour a single agent session shows only some of the time, so one session cannot tell a regression from a bad draw. Run it in 10 independent sessions and pass it when at least 8 of them meet the pass condition. Isolate every session from the others: a fresh `$HOME` (and the agent's own config home, such as `$CODEX_HOME`), `$TMPDIR`, and working directory holding only the sample, with the environment cleared so only pdfvision, the runtime, and system binaries are on `PATH`. Record per session whether it passed, whether a full page was rendered before the conclusive crop, which reported box the crop contains and its margin on each side, whether the crop reused a reported box exactly, and whether the crop is conclusive.
 
 ## Scope
 
