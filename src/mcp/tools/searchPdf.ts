@@ -32,7 +32,7 @@ export interface SearchHit {
 export interface CollapsedHit {
   page: PageResult;
   region: RenderRegion;
-  /** Set when `region` is the captioned table or figure a caption hit names. */
+  /** Set when `region` is the captioned table or figure a caption hit names, or a prose hit's paragraph. */
   regionKind?: MatchRegionKind;
   /** 0-based position among the collapsed hits of this page, so refs stay dense. */
   index: number;

@@ -209,7 +209,23 @@ function containingStructureBox(box: Box, layout: PageLayout | undefined): Box |
  * which is the honest floor for OCR hits and layout-free callers.
  */
 export function cropRegionForBox(box: Box, page: { width: number; height: number; layout?: PageLayout }): Box {
-  const structure = containingStructureBox(box, page.layout);
+  return cropRegionForStructure(box, containingStructureBox(box, page.layout), page);
+}
+
+/**
+ * Whether the hit sits in a detected table row. A row is the structure a
+ * cell hit stands for, so nothing wider (a paragraph) should replace it.
+ */
+export function isInTableRow(box: Box, layout: PageLayout | undefined): boolean {
+  return !!layout && containingTableRowBox(box, layout) !== undefined;
+}
+
+/** The crop for a located box grown to `structure`, padded as {@link cropRegionForBox} pads. */
+export function cropRegionForStructure(
+  box: Box,
+  structure: Box | undefined,
+  page: { width: number; height: number },
+): Box {
   const target = structure ? unionBoxes([box, structure]) : box;
   const padded = padAndClamp(target, page.width, page.height, {
     x: Math.max(CROP_MIN_PAD_X_PT, box.width * CROP_PAD_RATIO_X),

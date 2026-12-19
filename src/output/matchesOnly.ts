@@ -31,7 +31,7 @@ import { escapeAttr, escapeText } from './xml/helpers.js';
  *   { file, totalPages, queries, totalMatches, pageUserUnits?:
  *     [{ page, userUnit }], matches: [{ page, queryIndex, source, text,
  *     context?, bbox: {x,y,width,height}, region: {x,y,width,height},
- *     regionKind?: "table" | "figure" }],
+ *     regionKind?: "table" | "figure" | "paragraph" }],
  *     pageDiagnostics?: [{ page, quality, warnings? }],
  *     unreadableSource?: { pages, notes } }
  * Matches come first in every format so the crop-ready regions are what an
@@ -61,12 +61,12 @@ interface FlatMatch {
   /**
    * Crop-ready box for `--render-region`, grown from `bbox` to the table
    * row or visual line the hit sits in, or to the captioned table or
-   * figure for a caption hit. `bbox` hugs the glyphs, so rendering it
+   * figure for a caption hit, or to the paragraph for a prose hit. `bbox` hugs the glyphs, so rendering it
    * verbatim shows the row label and none of its values; this is the box
    * the evidence chain is meant to use.
    */
   region: SearchMatch['bbox'];
-  /** Set only when `region` is a captioned table or figure. */
+  /** Set only when `region` is a captioned table or figure, or a prose hit's paragraph. */
   regionKind?: MatchRegionKind;
 }
 
