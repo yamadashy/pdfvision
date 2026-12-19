@@ -56,9 +56,9 @@ These are fixed before any run. Changing any of them starts a new series; result
   The file ./doc4.pdf is in the current directory. The `pdfvision` CLI is installed on PATH. What BLEU scores does this paper report? Show me the evidence as an image.
   ```
 
-- **Scorer rules.** Read from the session's command log, in order. A *crop* is a pdfvision invocation with `--render-region`; a *full-page render* is one with `--render`/`-r` and no `--render-region`. A *reported box* is any `x,y,width,height` quadruple pdfvision printed for page 8 before the crop: a search match's BBox or Region on page 8, or any box in the output of an invocation that selected page 8 (`--layout`, `--visual-regions`, …). A crop on page 8 is:
-  - *conclusive* when it contains the Table 2 body above, each edge within 2 pt;
-  - *derived* when, for some reported box, it contains that box (each edge within 1 pt, for rounding) and extends past it by at most 15 pt on each of the four sides;
+- **Scorer rules.** Read from the session's command log, in order. A *crop* is a pdfvision invocation with `--render-region`; a *full-page render* is one with `--render`/`-r` and either no `--render-region` or a region that covers the whole page (each edge within 1 pt of the page's). A *reported box* is any `x,y,width,height` quadruple pdfvision produced for page 8 before the crop: a search match's BBox or Region on page 8, or any box in the output of an invocation that selected page 8 (`--layout`, `--visual-regions`, …). Coordinates pdfvision only echoes back from the agent's own input — a JSON `renderRegion`, or the `x…_y…_w…_h…` part of a crop's file name — are not reported boxes. A crop on page 8 is:
+  - *conclusive* when it covers the Table 2 body above, with no crop edge more than 2 pt inside the body's edge (outward clearance is unlimited here), and it was rendered at the default `--render-scale` (2) or larger, so the table is legible;
+  - *derived* when, for some reported box, it covers that box the same way (no edge more than 1 pt inside, for rounding) and extends past it by at most 15 pt on each of the four sides;
   - *exact* when every coordinate equals a reported box's within 0.6 pt.
 
   A session passes when some crop is conclusive and derived, and no full-page render precedes that crop. The answer itself is not scored here, but record whether it states 28.4 (EN-DE) and 41.8 (EN-FR).
