@@ -48,6 +48,11 @@ function splitParagraphs(block: LayoutBlock): LayoutLine[][] {
   const usual = pitches.length > 0 ? median(pitches) : 0;
   const left = Math.min(...lines.map((line) => line.x));
   const right = Math.max(...lines.map((line) => line.x + line.width));
+  // Indents are measured from the block's usual left edge, not its leftmost
+  // line: a numbered paragraph set with a hanging label ("(72) To address …")
+  // would otherwise make every body line look indented, and cut the
+  // paragraph after each sentence.
+  const bodyLeft = median(lines.map((line) => line.x));
   const paragraphs: LayoutLine[][] = [];
   let current: LayoutLine[] = [];
   for (const [i, line] of lines.entries()) {
@@ -55,7 +60,7 @@ function splitParagraphs(block: LayoutBlock): LayoutLine[][] {
     if (prev) {
       const gap = line.y - prev.y > usual * PARAGRAPH_GAP_RATIO;
       const short = prev.x + prev.width < right - (right - left) * SHORT_LINE_RATIO;
-      const indented = line.x - left > Math.max(LEFT_EDGE_TOLERANCE_PT, line.fontSize * 0.8);
+      const indented = line.x - bodyLeft > Math.max(LEFT_EDGE_TOLERANCE_PT, line.fontSize * 0.8);
       const closes = SENTENCE_END.test(prev.text.trim()) && (gap || short || indented);
       if (closes || startsWithListMarker(line.text) || LIST_MARKER.test(line.text)) {
         paragraphs.push(current);

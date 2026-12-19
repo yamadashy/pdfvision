@@ -61,6 +61,21 @@ describe('paragraphForBox', () => {
     expect(paragraphForBox({ x: 200, y: 213, width: 20, height: 9.96 }, page([list]))).toBeUndefined();
   });
 
+  it('does not cut a numbered paragraph with a hanging label after each sentence', () => {
+    // EU AI Act recital (72): the label line sits left of the body, so the
+    // body lines are not first-line indents.
+    const recital = block([
+      line(100, 460, { x: 67, text: '(72) To address concerns related to opacity and complexity' }),
+      line(110.5, 434, { x: 93 }),
+      line(121, 434, { x: 93, text: 'comprehend its strengths and limitations.' }),
+      line(131.5, 434, { x: 93 }),
+      line(142, 168, { x: 93, text: 'determined by the Member State concerned.' }),
+    ]);
+    // The whole recital is not one aligned paragraph (its label is outdented),
+    // so the hit keeps its line rather than a slice cut mid-paragraph.
+    expect(paragraphForBox({ x: 300, y: 132, width: 20, height: 9.96 }, page([recital]))).toBeUndefined();
+  });
+
   it('splits bullets the layout classifier knows, with or without a space', () => {
     const bullets = block([
       line(100, 396, { text: '◆First item runs here' }),
