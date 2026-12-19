@@ -47,7 +47,7 @@ If a task fails, block the release and file an issue containing a summary of the
 
 ### Task 4 protocol
 
-These are fixed before any run. Changing any of them starts a new series; results from different versions are not compared.
+These are fixed before any run. Changing any of them starts a new series; results from different protocol versions are not compared, while runs of different pdfvision versions under the same protocol are.
 
 - **Fixture.** arXiv:1706.03762v7 ("Attention Is All You Need", 15 pages, 2,215,244 bytes, SHA-256 `bdfaa68d8984f0dc02beaca527b76f207d99b666d31d1da728ee0728182df697`), placed in the session's working directory as `doc4.pdf`. The evidence is Table 2 on page 8; its body (from `--layout`) is `136.67,95.51,338.65,142.63` (x,y,width,height in raw page-view points).
 - **Prompt**, verbatim, with nothing else in the session:
