@@ -4,6 +4,8 @@ Notable user-facing changes to pdfvision are documented here.
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-19
+
 ### Added
 
 - Read the bars `text_row_vector_bars` finds (`--layout`; `layout.rowBars`, Markdown `### Bars in rows`). A Gantt schedule's task bars carried start, end and status only as shapes, so the text answered "which task is late" or "when does it finish" wrongly or not at all. Each bar is now listed with the text on its row, its fill colour and the legend name keyed to that colour (a small fill in the bar's colour with a name after it — square or bar-shaped — named once on the page), and, where a row of evenly spaced, non-numeric labels (week starts, months) runs along the bars, the label over its first and last stretch. A value axis (numbers at tick marks), unevenly spaced labels or none leave the ends out: only row and colour are given, no date is invented. Nothing is judged (late, overdue). The warning now points at the list, says whether the axis was read, and still names the region to render for the rest. ([#321](https://github.com/yamadashy/pdfvision/issues/321))
@@ -180,7 +182,8 @@ Notable user-facing changes to pdfvision are documented here.
 - Preserved explicit word spaces and corrected common paired-bracket direction when reconstructing right-to-left text. ([#102](https://github.com/yamadashy/pdfvision/pull/102))
 - Reported `checked: true` only for the selected radio widget instead of every widget in its group. ([#104](https://github.com/yamadashy/pdfvision/pull/104))
 
-[Unreleased]: https://github.com/yamadashy/pdfvision/compare/v0.18.0...HEAD
+[Unreleased]: https://github.com/yamadashy/pdfvision/compare/v0.19.0...HEAD
+[0.19.0]: https://github.com/yamadashy/pdfvision/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/yamadashy/pdfvision/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/yamadashy/pdfvision/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/yamadashy/pdfvision/compare/v0.15.0...v0.16.0
