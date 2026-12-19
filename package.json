@@ -68,7 +68,7 @@
     "node": ">=22.13.0"
   },
   "dependencies": {
-    "@modelcontextprotocol/server": "^2.4.0",
+    "@modelcontextprotocol/server": "^2.5.0",
     "@napi-rs/canvas": "^1.0.0",
     "@toon-format/toon": "^4.4.0",
     "pdfjs-dist": "^6.5.438",
@@ -78,20 +78,20 @@
     "tesseract.js": "^7.0.0"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.10",
+    "@biomejs/biome": "^2.6.11",
     "@expo-google-fonts/noto-sans-jp": "^0.4.4",
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "@types/pdfkit": "^0.17.7",
     "@vitest/coverage-v8": "^5.1.2",
     "es-module-lexer": "3.0.5",
-    "oxlint": "^1.96.0",
+    "oxlint": "^1.97.0",
     "pdfkit": "^0.21.0",
     "secretlint": "^14.1.0",
-    "tsdown": "^0.23.8",
+    "tsdown": "^0.23.10",
     "typescript": "^7.0.2",
     "vitepress": "^1.6.4",
     "vitepress-plugin-llms": "^1.15.0",
     "vitest": "^5.1.2",
-    "wrangler": "^4.171.0"
+    "wrangler": "^4.173.1"
   }
 }
