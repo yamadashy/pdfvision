@@ -1,0 +1,128 @@
+import { describe, expect, it } from 'vitest';
+import { processFile } from '../../../src/core/processor.js';
+import { matchRegionForBox } from '../../../src/core/search/matchRegion.js';
+import { paragraphForBox } from '../../../src/core/search/paragraphRegion.js';
+import type { LayoutBlock, LayoutLine, PageLayout, VisualRegion } from '../../../src/types/index.js';
+import { buildProsePdf } from '../../helpers/prosePdf.js';
+
+function line(y: number, width = 396, overrides: Partial<LayoutLine> = {}): LayoutLine {
+  return { text: 'words words words', x: 108, y, width, height: 9.96, fontSize: 10, ...overrides };
+}
+
+function block(lines: LayoutLine[], overrides: Partial<LayoutBlock> = {}): LayoutBlock {
+  const x = Math.min(...lines.map((l) => l.x));
+  const y = Math.min(...lines.map((l) => l.y));
+  const right = Math.max(...lines.map((l) => l.x + l.width));
+  const bottom = Math.max(...lines.map((l) => l.y + l.height));
+  return { text: lines.map((l) => l.text).join('\n'), x, y, width: right - x, height: bottom - y, lines, ...overrides };
+}
+
+// Two paragraphs in one block, as the Attention paper's Results section sets
+// them: a short closing line, then a wider gap before the next paragraph.
+const RESULTS = block([
+  line(415.82),
+  line(426.73),
+  line(437.64),
+  line(448.55, 95, { text: 'the competitive models.' }),
+  line(464.94),
+  line(475.85),
+  line(486.76, 161, { text: 'instead of 0.3.' }),
+]);
+
+function page(blocks: LayoutBlock[], extra: Partial<PageLayout> = {}, visualRegions?: VisualRegion[]) {
+  return { width: 612, height: 792, layout: { blocks, ...extra } as PageLayout, visualRegions };
+}
+
+const HIT_IN_SECOND = { x: 400, y: 476, width: 20, height: 9.96 };
+
+describe('paragraphForBox', () => {
+  it('returns the paragraph a prose hit sits in, not the whole block', () => {
+    expect(paragraphForBox(HIT_IN_SECOND, page([RESULTS]))).toEqual({ x: 108, y: 464.94, width: 396, height: 31.78 });
+  });
+
+  it('splits at a first-line indent', () => {
+    const indented = block([line(100), line(111, 396, { text: 'ends here.' }), line(122, 380, { x: 124 }), line(133)]);
+    expect(paragraphForBox({ x: 300, y: 134, width: 20, height: 9.96 }, page([indented]))).toEqual({
+      x: 108,
+      y: 122,
+      width: 396,
+      height: 20.96,
+    });
+  });
+
+  it('keeps the line for a one-line paragraph', () => {
+    const heading = block([line(100, 60, { text: '6 Results' })]);
+    expect(paragraphForBox({ x: 120, y: 100, width: 20, height: 9.96 }, page([heading]))).toBeUndefined();
+  });
+
+  it('keeps the line in a heading or code block', () => {
+    const code = block([line(100), line(111)], { role: 'code' });
+    expect(paragraphForBox({ x: 300, y: 101, width: 20, height: 9.96 }, page([code]))).toBeUndefined();
+  });
+
+  it('keeps the line when the pitch or font is irregular', () => {
+    const ragged = block([line(100), line(111), line(119), line(130)]);
+    expect(paragraphForBox({ x: 300, y: 112, width: 20, height: 9.96 }, page([ragged]))).toBeUndefined();
+    const mixed = block([line(100), line(111, 396, { fontSize: 14 })]);
+    expect(paragraphForBox({ x: 300, y: 101, width: 20, height: 9.96 }, page([mixed]))).toBeUndefined();
+  });
+
+  it('keeps the row for a hit in a table row', () => {
+    const table = {
+      x: 108,
+      y: 460,
+      width: 396,
+      height: 40,
+      rows: [{ cells: [{ text: 'cell', x: 108, y: 474, width: 396, height: 10 }] }],
+    };
+    expect(paragraphForBox(HIT_IN_SECOND, page([RESULTS], { tables: [table] } as never))).toBeUndefined();
+  });
+
+  it('keeps the line inside a figure or table region', () => {
+    const figure: VisualRegion = {
+      kind: 'vector',
+      x: 100,
+      y: 460,
+      width: 420,
+      height: 60,
+      areaRatio: 0.05,
+      sourceCount: 1,
+      sources: [],
+      reason: 'test',
+    };
+    expect(paragraphForBox(HIT_IN_SECOND, page([RESULTS], {}, [figure]))).toBeUndefined();
+  });
+
+  it('refuses a paragraph taller than half the page', () => {
+    const lines = Array.from({ length: 40 }, (_, i) => line(20 + i * 11));
+    expect(paragraphForBox({ x: 300, y: 21, width: 20, height: 9.96 }, page([block(lines)]))).toBeUndefined();
+  });
+});
+
+describe('matchRegionForBox paragraph', () => {
+  it('pads the paragraph like a line region and marks the kind', () => {
+    const result = matchRegionForBox(HIT_IN_SECOND, page([RESULTS]));
+    expect(result.regionKind).toBe('paragraph');
+    expect(result.region.y).toBeLessThan(464.94);
+    expect(result.region.y + result.region.height).toBeGreaterThan(496.72);
+  });
+});
+
+describe('processFile matchesOnly paragraph region', () => {
+  it('reports the paragraph around a prose hit, with a tight bbox', async () => {
+    const out = await processFile('memory://prose.pdf', {
+      sourceData: await buildProsePdf(),
+      format: 'json',
+      noCache: true,
+      search: 'BLEU',
+      matchesOnly: true,
+    });
+    const [hit] = JSON.parse(out).matches;
+    expect(hit.regionKind).toBe('paragraph');
+    expect(hit.bbox.height).toBeLessThan(15);
+    // The region spans the three lines of the second paragraph and stops
+    // before the first one above it.
+    expect(hit.region.y).toBeGreaterThan(100 + 2 * 11 + 10);
+    expect(hit.region.y + hit.region.height).toBeGreaterThan(150 + 2 * 11 + 8);
+  });
+});

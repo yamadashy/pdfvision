@@ -17,6 +17,7 @@ import {
 } from '../../src/mcp/tools/searchPdf.js';
 import type { PageResult, SearchMatch } from '../../src/types/index.js';
 import { buildCaptionedTablePdf } from '../helpers/captionedTablePdf.js';
+import { buildProsePdf } from '../helpers/prosePdf.js';
 import { buildMultiPageXfaPlaceholderPdf, buildXfaPlaceholderPdf } from '../helpers/xfaPdfs.js';
 
 const SAMPLE = join(import.meta.dirname, '..', 'fixtures', 'sample.pdf');
@@ -282,6 +283,22 @@ describe('search_pdf', () => {
       // The ref reaches from the caption down past the last table row.
       expect((table?.region.y ?? 0) + (table?.region.height ?? 0)).toBeGreaterThanOrEqual(100 + 5 * 18 + 10);
       expect((table?.region.y ?? 0) + (table?.region.height ?? 0)).toBeLessThan(320);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('makes a prose hit resolve to its paragraph, like --matches-only', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'pdfvision-paragraph-'));
+    const file = join(dir, 'prose.pdf');
+    try {
+      writeFileSync(file, await buildProsePdf());
+      const body = text(await searchPdf({ source: file, query: 'BLEU' }));
+      const rows = body.split('\n').filter((line) => line.startsWith('- `p'));
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatch(/ · paragraph region [\d.]+,[\d.]+,[\d.]+,[\d.]+$/);
+      const ref = lookupRef(file, 'p1m1');
+      expect(ref?.region.height ?? 0).toBeGreaterThan(30);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

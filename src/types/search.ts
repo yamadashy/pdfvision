@@ -1,8 +1,9 @@
 /**
  * What a search match's crop-ready `region` stands for when it is not the
- * hit's own row or line: the captioned table or figure a caption hit names.
+ * hit's own row or line: the captioned table or figure a caption hit names,
+ * or the body paragraph a prose hit sits in.
  */
-export type MatchRegionKind = 'table' | 'figure';
+export type MatchRegionKind = 'table' | 'figure' | 'paragraph';
 
 /**
  * One occurrence of a {@link ProcessDocumentOptions.search} query on a

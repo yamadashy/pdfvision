@@ -33,7 +33,8 @@ Common flows
   pdfvision doc.pdf --search "term" --matches-only
                                         Locate a term without reading the whole body; each match
                                         reports its page, bbox, and a crop-ready region (for a
-                                        caption hit, the table or figure the caption names).
+                                        caption hit, the table or figure the caption names; for a
+                                        prose hit, its paragraph).
   pdfvision doc.pdf -p <page> -r --render-region <x,y,w,h>
                                         Crop that region as image evidence (a match's region, or a
                                         layout block's bbox when there is no term to search).
