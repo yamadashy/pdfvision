@@ -27,10 +27,18 @@ const centerIn = (outer: Box, box: Box): boolean => {
   return cx >= outer.x && cx <= outer.x + outer.width && cy >= outer.y && cy <= outer.y + outer.height;
 };
 
+const SENTENCE_END = /[.!?。．！？][)）"”’']?$/u;
+/** A list item's marker: `(a)`, `1.`, `iv)`, `•`. Each item is its own paragraph. */
+const LIST_MARKER = /^\s*(?:\(?(?:[a-z]|\d{1,3}|[ivx]{1,4})[.)]\s|[•·▪●○■□◦‣–—-]\s)/iu;
+/** A table-of-contents entry: a title run out to its page number by leaders. */
+const LEADERS = /(?:\.\s?){4,}\s*\S{1,6}$|…{2,}\s*\S{1,6}$/u;
+
 /**
- * Split a block's lines into paragraphs. A paragraph ends before a line set
- * clearly further down than the block's usual pitch, after a short line that
- * closes a sentence, or before a first-line indent.
+ * Split a block's lines into paragraphs. A break needs the previous line to
+ * close a sentence and the next to show a new start — set clearly further
+ * down than the block's usual pitch, after a short closing line, or with a
+ * first-line indent — so a tall inline formula or a hanging indent inside a
+ * sentence does not cut it. A list marker always starts a new paragraph.
  */
 function splitParagraphs(block: LayoutBlock): LayoutLine[][] {
   const lines = [...block.lines].sort((a, b) => a.y - b.y);
@@ -44,11 +52,10 @@ function splitParagraphs(block: LayoutBlock): LayoutLine[][] {
     const prev = lines[i - 1];
     if (prev) {
       const gap = line.y - prev.y > usual * PARAGRAPH_GAP_RATIO;
-      const closes =
-        prev.x + prev.width < right - (right - left) * SHORT_LINE_RATIO &&
-        /[.!?:。．！？)）"”]$/u.test(prev.text.trim());
+      const short = prev.x + prev.width < right - (right - left) * SHORT_LINE_RATIO;
       const indented = line.x - left > Math.max(LEFT_EDGE_TOLERANCE_PT, line.fontSize * 0.8);
-      if (gap || closes || indented) {
+      const closes = SENTENCE_END.test(prev.text.trim()) && (gap || short || indented);
+      if (closes || LIST_MARKER.test(line.text)) {
         paragraphs.push(current);
         current = [];
       }
@@ -62,7 +69,10 @@ function splitParagraphs(block: LayoutBlock): LayoutLine[][] {
 /** One body paragraph: two or more lines of one size, on one pitch, sharing a left edge. */
 function isConfidentParagraph(lines: LayoutLine[]): boolean {
   if (lines.length < 2) return false;
-  if (lines.some((line) => line.writingMode !== undefined || line.indent !== undefined)) return false;
+  if (
+    lines.some((line) => line.writingMode !== undefined || line.indent !== undefined || LEADERS.test(line.text.trim()))
+  )
+    return false;
   const font = median(lines.map((line) => line.fontSize));
   if (lines.some((line) => Math.abs(line.fontSize - font) > font * FONT_TOLERANCE)) return false;
   const pitches = lines.slice(1).map((line, i) => line.y - (lines[i]?.y ?? line.y));

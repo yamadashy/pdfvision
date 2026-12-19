@@ -50,6 +50,36 @@ describe('paragraphForBox', () => {
     });
   });
 
+  it('does not merge list items, and keeps the line for a hanging-indent item', () => {
+    const list = block([
+      line(185, 433, { text: '(a) the tasks that the model is intended to perform and can be' }),
+      line(195.5, 39, { x: 122.5, text: 'integrated;' }),
+      line(212.5, 157, { text: '(b) the acceptable use policies applicable;' }),
+      line(229.5, 195, { text: '(c) the date of release;' }),
+    ]);
+    expect(paragraphForBox({ x: 130, y: 196, width: 20, height: 9.96 }, page([list]))).toBeUndefined();
+    expect(paragraphForBox({ x: 200, y: 213, width: 20, height: 9.96 }, page([list]))).toBeUndefined();
+  });
+
+  it('keeps the line in a table of contents', () => {
+    const toc = block([
+      line(100, 396, { text: '5.1 Request-Line ........................ 35' }),
+      line(111, 396, { text: 'The Resource Identified by a Request .... 38' }),
+    ]);
+    expect(paragraphForBox({ x: 300, y: 101, width: 20, height: 9.96 }, page([toc]))).toBeUndefined();
+  });
+
+  it('does not cut a sentence where a tall formula widens the pitch', () => {
+    const math = block([
+      line(100, 396, { text: 'the curvatures satisfy an estimate of the' }),
+      line(118, 396, { text: 'form R ≥ −φ(R)R, where φ behaves at infinity as 1/log. This' }),
+      line(129, 330, { text: 'estimate allows us to apply the results.' }),
+    ]);
+    // Irregular pitch inside one sentence: not one confident paragraph, and
+    // never the tail end of it alone.
+    expect(paragraphForBox({ x: 300, y: 130, width: 20, height: 9.96 }, page([math]))).toBeUndefined();
+  });
+
   it('keeps the line for a one-line paragraph', () => {
     const heading = block([line(100, 60, { text: '6 Results' })]);
     expect(paragraphForBox({ x: 120, y: 100, width: 20, height: 9.96 }, page([heading]))).toBeUndefined();
